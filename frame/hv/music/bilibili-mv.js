@@ -1,0 +1,1329 @@
+/* v257: auto-advance (MV ended -> next MV, incl. single-repeat)
+   keeps controls hidden through the loading screen and into the
+   next video; only a user tap brings them back (Kenny: buttons
+   popped up on every auto switch). Internal showControls(true)
+   calls are suppressed while keepControlsHidden; user-originated
+   calls pass user=true and clear it. Manual skip/entry clear it.
+   v256b: recommended video must prefer a real MV. Lyric-type
+   uploads （动态歌词/歌词版/AMLL/lyric/双语字幕/纯音频/visualizer)
+   take a heavy penalty so they only surface when nothing else
+   exists; MV/官方 marker and artist-as-uploader bonus raised.
+   v256: centre play button restored (showControls now repaints
+   play state; sync loop only repainted while paused, so after
+   controls auto-hid the centre button stayed hidden on re-show).
+   Bottom transport prev/pause/next in the title/aspect row;
+   prev/next switch track and play its MV (audio fallback).
+   v255: MV ended -> advance to the next track and play ITS MV
+   fullscreen (Kenny), instead of landing on next song's audio UI.
+   Next track's MV is pre-searched during the current MV (2s after
+   start, resolve() cache) so the switch is instant; not found /
+   stream failed -> exit MV and play that song's audio from 0.
+   Single-repeat (next == current) replays the same MV.
+   v253: MV progress bar in the controls overlay (current / -remaining
+   times, drag or tap to seek; shows/hides with the other controls,
+   pinned while dragging, seek preserves play/pause state).
+   v252: preload - when a song actually starts playing, search
+   Bilibili in the background (1.5s delay so audio/lyrics settle
+   first) and resolve the best candidate's stream, so tapping
+   观看视频 opens an already-loaded list. Cached per track;
+   track change cancels the pending timer and invalidates the
+   in-flight search; menu open reuses the cache instead of
+   force-researching (retry only after none/error). A preloaded
+   stream older than 8 min is re-resolved on entry (durl expiry).
+   v249: MeiloX GlasmioCascadingMenu parameters (238dp min width,
+   34dp radius, 10dp inset, 56dp subtitle rows, 16sp/12sp, 20dp icon,
+   16dp row inset, container .64 + 5dp frost; scaled x1.5 to the
+   1280 canvas) + MV canvas rendering (emulator video surface
+   composited white over controls) with qn fallback on white frames.
+   v248: Apple Music style glass title menu - tap title/artist:
+   前往艺人/前往专辑/前往播放列表/观看视频; tap 观看视频 opens the
+   candidate list as a second glass panel on the right, tap a row
+   plays fullscreen as before. Nav actions via ctx.goArtist etc.
+   v244: live search variants (title live), merge candidates across
+   stages, never discard found candidates when stream resolve fails,
+   show low-score candidates, no negative caching.
+   v243: relaxed search - strip (Live)/现场版 etc from the title,
+   fall back to no-MV and 现场/演唱会 searches, allow live/concert
+   videos and wider duration differences so Live tracks find a video.
+   v239: MV close resumes the song through the playback state
+   machine (ctx.resumeSong/pauseSong) - direct audio.play() left
+   wanted=false, so S.playing stayed false and the bottom button
+   showed 播放 while music was playing. Title/artist now sit under
+   the cover; tapping them pops the MV menu upward above the title.
+   v238: title menu lists the bilibili candidates under the
+   观看视频 row (best first, marked 推荐); tapping a row plays that
+   video fullscreen. v237: tap on the MV picture only shows/hides the top, bottom
+   and centre controls; only the centre button pauses/plays (pause
+   icon while playing, play icon while paused, controls stay pinned
+   while user-paused).
+   v236: fix 选择视频 stuck at 加载中 - switchVideo reload called
+   tryPlay() before metadata, then loadedmetadata/canplay tryPlay()
+   was swallowed by the 800ms throttle and syncNow never retried a
+   paused video, so the new stream sat paused with no way to resume
+   (togglePlay also bailed while !started). Now: throttle reset on
+   load/metadata/canplay, syncNow retries play when paused and not
+   user-paused, re-selecting the current video is a no-op resume,
+   tapping outside the chooser only closes it, switch failure
+   restores the pill, stale switches are dropped.
+   v235: full cleanup on close (detach overlay, release decoder,
+   pause mesh/lyric/cover loops while MV plays) - leftover work made
+   word-by-word lyrics lag after closing the MV.
+   v233: tap 观看视频 pauses the song audio; the MV plays fullscreen
+   with its OWN sound (Kenny: only video picture + video audio).
+   Centre button toggles play/pause; close seeks the song to the video
+   position and resumes it if it was playing on entry.
+   v232 loading screen (Mochy) + v231 fullscreen-first.
+   Searches bilibili (no login) for title+artist MV via the native HTTPS
+   proxy (buvid cookies + WBI signing to pass risk control), resolves an
+   mp4 (durl) stream, seeks it to the song position on entry, and
+   plays it fullscreen with sound while the song audio is paused. The stream goes through the native
+   /api/frame/bili/stream forwarder because bilivideo CDN requires a
+   bilibili Referer the WebView cannot set on a <video> element.
+   Overlay controls mimic LastWave: sync pill, 选择视频, fullscreen,
+   retry, close, aspect pill. ES5 for Pro 8's Android 9 WebView. */
+(function () {
+  'use strict';
+  var UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36';
+  var ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M10 9.2v5.6a.6.6 0 0 0 .92.5l4.4-2.8a.6.6 0 0 0 0-1L10.92 8.7A.6.6 0 0 0 10 9.2z" fill="currentColor" stroke="none"/></svg>';
+  var ICON_MIC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg>';
+  var ICON_ALBUM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="6" y="6" width="15" height="15" rx="2.5"/><path d="M3 17.5v-12A2.5 2.5 0 0 1 5.5 3H18"/></svg>';
+  var ICON_LIST = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h7M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg>';
+
+  function md5(input) {
+    function rl(n, c) { return (n << c) | (n >>> (32 - c)); }
+    function add(x, y) { var l = (x & 0xffff) + (y & 0xffff), m = (x >> 16) + (y >> 16) + (l >> 16); return (m << 16) | (l & 0xffff); }
+    var S = [7,12,17,22,7,12,17,22,7,12,17,22,7,12,17,22,5,9,14,20,5,9,14,20,5,9,14,20,5,9,14,20,4,11,16,23,4,11,16,23,4,11,16,23,4,11,16,23,6,10,15,21,6,10,15,21,6,10,15,21,6,10,15,21];
+    var K = [], i;
+    for (i = 0; i < 64; i++) K[i] = Math.floor(Math.abs(Math.sin(i + 1)) * 4294967296);
+    var bytes = unescape(encodeURIComponent(input)), len = bytes.length, words = [];
+    for (i = 0; i < len; i++) words[i >> 2] = (words[i >> 2] || 0) | (bytes.charCodeAt(i) << ((i % 4) * 8));
+    words[len >> 2] = (words[len >> 2] || 0) | (0x80 << ((len % 4) * 8));
+    var total = (((len + 8) >> 6) + 1) * 16;
+    words[total - 2] = len * 8;
+    var a0 = 0x67452301, b0 = 0xefcdab89, c0 = 0x98badcfe, d0 = 0x10325476;
+    for (var chunk = 0; chunk < total; chunk += 16) {
+      var a = a0, b = b0, c = c0, d = d0;
+      for (i = 0; i < 64; i++) {
+        var f, g;
+        if (i < 16) { f = (b & c) | (~b & d); g = i; }
+        else if (i < 32) { f = (d & b) | (~d & c); g = (5 * i + 1) % 16; }
+        else if (i < 48) { f = b ^ c ^ d; g = (3 * i + 5) % 16; }
+        else { f = c ^ (b | ~d); g = (7 * i) % 16; }
+        var tmp = d; d = c; c = b;
+        b = add(b, rl(add(add(a, f), add(K[i], words[chunk + g] || 0)), S[i]));
+        a = tmp;
+      }
+      a0 = add(a0, a); b0 = add(b0, b); c0 = add(c0, c); d0 = add(d0, d);
+    }
+    function hex(n) { var s = ''; for (var j = 0; j < 4; j++) { var byte = (n >> (j * 8)) & 0xff; s += (byte < 16 ? '0' : '') + byte.toString(16); } return s; }
+    return hex(a0) + hex(b0) + hex(c0) + hex(d0);
+  }
+
+  var ctx = null, menuEl = null, itemEl = null, videoMenuEl = null, overlay = null, video = null, canvas = null, canvasCtx = null, drawRaf = 0, whiteStreak = 0, lastSampleAt = 0;
+  var state = { trackKey: '', status: 'idle', result: null, active: false, offset: 0, seq: 0, controls: true, retries: 0, lastPlayTry: 0, lastProgressAt: 0, lastVideoTime: -1, recovering: false, userPaused: false, wasPlaying: false, entryPosition: 0, seekTo: -1, started: false, pendingHit: null, advancing: false, keepControlsHidden: false };
+  var cache = {}, cookie = '', cookiePromise = null, wbiKeys = null, syncTimer = 0;
+  var aspectModes = ['完整', '填充', '9:16'], aspectIndex = 0;
+  var controlsTimer = 0, switchSeq = 0;
+  var progressDragging = false, progressRatio = -1;
+
+  function esc(x) { return String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function norm(s) { return String(s || '').toLowerCase().replace(/[\s\-_·・,，。:：;；!！?？'"“”‘’()（）\[\]【】]/g, ''); }
+  function mainArtist(s) { return String(s || '').split(/[\/、,&]| feat\.? /i)[0].trim(); }
+  function stripTags(s) {
+    return String(s || '').replace(/<[^>]+>/g, '')
+      .replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
+      .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ');
+  }
+
+  function api(url) {
+    var headers = { 'User-Agent': UA, Referer: 'https://www.bilibili.com/' };
+    if (cookie) headers.Cookie = cookie;
+    return HV.post('/api/frame/lx/request', { url: url, method: 'GET', headers: headers, body: null, timeout: 12000 }).then(function (d) {
+      if (d.status !== 200) throw new Error('bili http ' + d.status);
+      var body = JSON.parse(d.body);
+      if (body.code !== 0) throw new Error('bili code ' + body.code);
+      return body.data;
+    });
+  }
+  function ensureCookie() {
+    if (cookie) return Promise.resolve();
+    if (!cookiePromise) cookiePromise = api('https://api.bilibili.com/x/frontend/finger/spi').then(function (d) {
+      if (d && d.b_3) cookie = 'buvid3=' + d.b_3 + '; buvid4=' + (d.b_4 || '');
+    }, function () {}).then(function () { cookiePromise = null; });
+    return cookiePromise;
+  }
+  function ensureWbi() {
+    if (wbiKeys) return Promise.resolve(wbiKeys);
+    return api('https://api.bilibili.com/x/web-interface/nav').then(function (d) {
+      var img = d.wbi_img.img_url.split('/').pop().split('.')[0];
+      var sub = d.wbi_img.sub_url.split('/').pop().split('.')[0];
+      var tab = [46,47,18,2,53,8,23,32,15,50,10,31,58,3,45,35,27,43,5,49,33,9,42,19,29,28,14,39,12,38,41,13,37,48,7,16,24,55,40,61,26,17,0,1,60,51,30,4,22,25,54,21,56,59,6,63,57,62,11,36,20,34,44,52];
+      var raw = img + sub, mixin = '';
+      for (var i = 0; i < tab.length; i++) mixin += raw[tab[i]];
+      wbiKeys = mixin.slice(0, 32);
+      return wbiKeys;
+    });
+  }
+  function wbiQuery(params) {
+    return ensureWbi().then(function (mixin) {
+      params.wts = Math.floor(Date.now() / 1000);
+      var keys = Object.keys(params).sort(), parts = [];
+      for (var i = 0; i < keys.length; i++) parts.push(keys[i] + '=' + encodeURIComponent(String(params[keys[i]]).replace(/[!'()*]/g, '')));
+      var query = parts.join('&');
+      return query + '&w_rid=' + md5(query + mixin);
+    });
+  }
+  function get(path, params, useWbi) {
+    if (!useWbi) {
+      var parts = [];
+      for (var k in params) parts.push(k + '=' + encodeURIComponent(params[k]));
+      return api('https://api.bilibili.com' + path + '?' + parts.join('&'));
+    }
+    return wbiQuery(params).then(function (q) { return api('https://api.bilibili.com' + path + '?' + q); });
+  }
+  function getEither(plainPath, wbiPath, params) {
+    return get(plainPath, params, false).catch(function () { return get(wbiPath, params, true); });
+  }
+
+  function parseDuration(s) {
+    if (typeof s === 'number') return s;
+    var parts = String(s || '').split(':'), total = 0;
+    for (var i = 0; i < parts.length; i++) total = total * 60 + (+parts[i] || 0);
+    return total;
+  }
+  /* "第一次 (Live)" never matches a video titled just 第一次, and
+     the live penalty + 90s duration cap then reject everything.
+     Strip version descriptors for searching/matching; keep the
+     original only to know this is a live track. */
+  function cleanTitle(s) {
+    var t = String(s || '');
+    t = t.replace(/[\(\uff08\[\u3010][^)\uff09\]\u3011]*(live|\u73b0\u573a|\u6f14\u5531\u4f1a|unplugged|acoustic|remix|version|ver\.?|\u7248)[^)\uff09\]\u3011]*[\)\uff09\]\u3011]/gi, ' ');
+    t = t.replace(/\s*[-\u2013\u2014]\s*(live|\u73b0\u573a\u7248?|\u6f14\u5531\u4f1a\u7248?).*$/i, '');
+    t = t.replace(/\s+(live|\u73b0\u573a\u7248)$/i, '');
+    t = t.replace(/\s+/g, ' ').trim();
+    return t || String(s || '').trim();
+  }
+  function isLiveTrack(track) {
+    return /live|\u73b0\u573a|\u6f14\u5531\u4f1a/i.test(String(track && track.title || ''));
+  }
+  function scoreList(list, track, relaxed) {
+    var title = norm(cleanTitle(track.title)), artist = norm(mainArtist(track.artist)), scored = [];
+    var liveTrack = isLiveTrack(track);
+    for (var i = 0; i < list.length; i++) {
+      var r = list[i];
+      if (!r.bvid) continue;
+      var t = norm(stripTags(r.title));
+      if (!title) continue;
+      var titleHit = t.indexOf(title) >= 0;
+      if (!titleHit && !(relaxed && artist && t.indexOf(artist) >= 0)) continue;
+      var score = 100 - i + (titleHit ? 0 : -60);
+      if (artist && t.indexOf(artist) >= 0) score += 60;
+      if (artist && norm(r.author || '') === artist) score += 40;
+      var mvHit = /mv|musicvideo|\u5b98\u65b9|official/.test(t);
+      if (mvHit) score += 80;
+      else if (!liveTrack) score -= 30;
+      if (/\u73b0\u573a|live|\u6f14\u5531\u4f1a|concert/.test(t))
+        score += liveTrack ? 35 : (relaxed ? -10 : -70);
+      if (/\u7ffb\u5531|cover|\u4f34\u594f|karaoke|\u996d\u62cd|\u76f4\u62cd|\u6df7\u526a|\u526a\u8f91|remix/.test(t))
+        score -= relaxed ? 35 : 70;
+      /* Kenny: prefer a real MV. Lyric-type uploads （动态歌词/
+         歌词版/AMLL/逐字/lyric video, 双语字幕, 纯音频, visualizer)
+         are heavily penalised even in relaxed stages, so they
+         only remain when no real MV/live candidate exists. A
+         keyword that is part of the song title itself is exempt. */
+      var lyricType = /\u52a8\u6001\u6b4c\u8bcd|\u6b4c\u8bcd\u7248|\u6b4c\u8bcd|amll|lyrics?|\u9010\u5b57/.test(t) &&
+        !/\u6b4c\u8bcd|lyrics?/.test(title);
+      if (lyricType) score -= 170;
+      if (/\u53cc\u8bed|\u5b57\u5e55|\u4e2d\u5b57/.test(t)) score -= mvHit ? 35 : 110;
+      if (/\u7eaf\u97f3\u9891|\u97f3\u9891\u7248|audioonly|visualizer|\u52a8\u6001\u5c01\u9762|\u5c01\u9762\u7248/.test(t)) score -= 140;
+      var dur = parseDuration(r.duration);
+      if (track.duration && dur) {
+        var diff = Math.abs(dur - track.duration);
+        if (!relaxed && diff > 90) continue;
+        if (diff > 300) score -= 30;
+        if (diff <= 15) score += 50; else if (diff <= 45) score += 25;
+        else if (diff <= 90) score += 10; else if (diff > 180) score -= 20;
+      }
+      if (score > (relaxed ? -200 : 40)) scored.push({ hit: r, score: score });
+    }
+    scored.sort(function (a, b) { return b.score - a.score; });
+    return scored.map(function (x) { return x.hit; });
+  }
+  function pickBest(list, track) { var all = scoreList(list, track); return all.length ? all[0] : null; }
+
+  function resolveStream(hit, qn) {
+    return getEither('/x/web-interface/view', '/x/web-interface/wbi/view', { bvid: hit.bvid }).then(function (view) {
+      return getEither('/x/player/playurl', '/x/player/wbi/playurl',
+        { bvid: hit.bvid, cid: view.cid, qn: qn || 64, fnval: 1, fourk: 0 }).then(function (play) {
+        var durl = play && play.durl && play.durl[0];
+        if (!durl || !durl.url) return null;
+        return { bvid: hit.bvid, qn: play.quality || qn || 64, title: stripTags(hit.title), url: durl.url, resolvedAt: Date.now(),
+          videoDuration: view.duration || parseDuration(hit.duration) };
+      });
+    });
+  }
+  function searchVideos(keyword) {
+    return getEither('/x/web-interface/search/type', '/x/web-interface/wbi/search/type',
+      { search_type: 'video', keyword: keyword, page: 1 }).then(function (d) {
+      return (d && d.result) || [];
+    });
+  }
+  function resolve(track, force) {
+    var key = track.id + '|' + track.title + '|' + track.artist;
+    if (force) delete cache[key];
+    if (cache[key]) return cache[key];
+    var artist = mainArtist(track.artist), title = cleanTitle(track.title);
+    var live = isLiveTrack(track);
+    /* Kenny: Bilibili app search "第一次 live" finds it, so include
+       exactly those wordings. Merge/dedupe candidates across stages
+       instead of stopping/discarding; a stream-resolve failure must
+       never turn found candidates into "未找到". */
+    var stages = live ? [
+      { keyword: title + ' live', relaxed: true },
+      { keyword: artist + ' ' + title + ' live', relaxed: true },
+      { keyword: artist + ' ' + title + ' \u73b0\u573a', relaxed: true },
+      { keyword: artist + ' ' + title, relaxed: true },
+      { keyword: title + ' ' + artist + ' \u6f14\u5531\u4f1a', relaxed: true },
+      { keyword: artist + ' ' + title + ' MV', relaxed: true },
+      { keyword: title, relaxed: true }
+    ] : [
+      { keyword: artist + ' ' + title + ' MV', relaxed: false },
+      { keyword: artist + ' ' + title, relaxed: true },
+      { keyword: title + ' live', relaxed: true },
+      { keyword: artist + ' ' + title + ' \u73b0\u573a', relaxed: true },
+      { keyword: title, relaxed: true }
+    ];
+    var seen = {}, merged = [];
+    function attempt(i) {
+      if (i >= stages.length || merged.length >= 6) return Promise.resolve(merged);
+      return searchVideos(stages[i].keyword).then(function (list) {
+        var found = scoreList(list, track, stages[i].relaxed);
+        for (var j = 0; j < found.length; j++) {
+          if (!seen[found[j].bvid]) { seen[found[j].bvid] = 1; merged.push(found[j]); }
+        }
+        /* Re-rank merged by score against track (live bonus etc). */
+        merged = scoreList(merged, track, true);
+        return attempt(i + 1);
+      }, function () { return attempt(i + 1); });
+    }
+    function tryStreams(candidates, i) {
+      if (i >= candidates.length) {
+        /* Candidates exist but every stream failed: still report
+           ready with the list so the menu shows them and tapping
+           one retries its stream, instead of "未找到 MV". */
+        return Promise.resolve({ bvid: candidates[0].bvid, title: stripTags(candidates[0].title),
+          url: null, videoDuration: parseDuration(candidates[0].duration), candidates: candidates });
+      }
+      return resolveStream(candidates[i]).then(function (result) {
+        if (result) { result.candidates = candidates; return result; }
+        return tryStreams(candidates, i + 1);
+      }, function () { return tryStreams(candidates, i + 1); });
+    }
+    var job = ensureCookie().then(function () { return attempt(0); }).then(function (candidates) {
+      candidates = candidates.slice(0, 8);
+      if (!candidates.length) return null;
+      return tryStreams(candidates, 0);
+    }).then(function (result) {
+      if (!result || !result.url) delete cache[key];
+      return result;
+    }, function (e) { delete cache[key]; throw e; });
+    cache[key] = job;
+    return job;
+  }
+
+  function trackKeyOf(track) { return track ? track.id + '|' + track.title + '|' + track.artist : ''; }
+  function streamStale(result) {
+    return !result || !result.url || !result.resolvedAt || Date.now() - result.resolvedAt > 8 * 60 * 1000;
+  }
+  var preloadTimer = 0, preloadKey = '';
+  /* Kenny: 音乐播放就自动去 B 站搜索，点视频时已经加载好.
+     Called from the playback module's onPlaying. Delay 1.5s so the
+     song itself (audio buffer, lyrics, cover) settles first and the
+     search never competes with playback start. resolve() already
+     resolves the best candidate's stream, so the list AND the
+     first video are ready. Pause/resume of the same track is a
+     no-op (cache/status guard); a different track cancels the
+     pending timer and invalidates any in-flight search via seq. */
+  function preload(track) {
+    if (!track || !track.id || !track.title || track.unavailable) return;
+    var key = trackKeyOf(track);
+    if (key === preloadKey && (state.status === 'searching' || state.status === 'ready')) return;
+    if (key === state.trackKey && (state.status === 'searching' || state.status === 'ready')) { preloadKey = key; return; }
+    clearTimeout(preloadTimer);
+    preloadKey = key;
+    if (key !== state.trackKey) { state.seq++; state.trackKey = key; state.status = 'idle'; state.result = null; }
+    preloadTimer = setTimeout(function () {
+      preloadTimer = 0;
+      if (preloadKey !== key || state.active) return;
+      var current = ctx.selected();
+      if (!current || trackKeyOf(current) !== key) return;
+      if (ctx.isPlaying && !ctx.isPlaying()) return; // paused meanwhile; next play re-triggers
+      if (state.status === 'searching' || state.status === 'ready') return;
+      state.status = 'searching';
+      if (menuOpen()) { paintItem(); positionVideoMenu(); }
+      var seq = ++state.seq;
+      resolve(track).then(function (result) {
+        if (seq !== state.seq || state.trackKey !== key) return;
+        state.result = result;
+        state.status = result ? 'ready' : 'none';
+        if (menuOpen()) { paintItem(); positionMenu(); }
+      }, function () {
+        if (seq !== state.seq || state.trackKey !== key) return;
+        state.status = 'error';
+        if (menuOpen()) { paintItem(); positionVideoMenu(); }
+      });
+    }, 1500);
+  }
+
+  // mount() rewrites app.innerHTML, wiping menu/overlay appended at init.
+  // Re-attach on every use or taps appear to do nothing (v229 bug).
+  function ensureAttached() {
+    if (menuEl && menuEl.parentNode !== ctx.app) ctx.app.appendChild(menuEl);
+    if (videoMenuEl && videoMenuEl.parentNode !== ctx.app) ctx.app.appendChild(videoMenuEl);
+    if (overlay && overlay.parentNode !== ctx.app) ctx.app.appendChild(overlay);
+  }
+  function menuRow(action, icon, label) {
+    return '<button type="button" class="cm-title-menu-item" data-menu-action="' + action + '">' + icon +
+      '<span class="cm-title-menu-text"><b>' + label + '</b><small></small></span></button>';
+  }
+  function buildMenu() {
+    menuEl = document.createElement('div');
+    menuEl.className = 'cm-title-menu';
+    menuEl.hidden = true;
+    menuEl.innerHTML =
+      menuRow('artist', ICON_MIC, '前往艺人') +
+      menuRow('album', ICON_ALBUM, '前往专辑') +
+      menuRow('playlist', ICON_LIST, '前往播放列表') +
+      '<button type="button" class="cm-title-menu-item" data-bili-video="1">' + ICON +
+      '<span class="cm-title-menu-text"><b class="cm-title-menu-label">观看视频</b>' +
+      '<small class="cm-title-menu-note"></small></span>' +
+      '<span class="cm-title-menu-chevron">›</span></button>';
+    ctx.app.appendChild(menuEl);
+    itemEl = menuEl.querySelector('[data-bili-video]');
+    itemEl.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (state.active) { hideMenu(); stopVideo(); return; }
+      toggleVideoMenu();
+    });
+    var navs = menuEl.querySelectorAll('[data-menu-action]');
+    for (var i = 0; i < navs.length; i++) navs[i].addEventListener('click', function (e) {
+      e.stopPropagation();
+      var action = this.getAttribute('data-menu-action');
+      hideMenu();
+      var go = action === 'artist' ? ctx.goArtist : action === 'album' ? ctx.goAlbum : ctx.goPlaylist;
+      if (go) go();
+      else if (ctx.toast) ctx.toast('暂时无法打开');
+    });
+    videoMenuEl = document.createElement('div');
+    videoMenuEl.className = 'cm-video-menu';
+    videoMenuEl.hidden = true;
+    videoMenuEl.innerHTML = '<div class="cm-title-menu-list"></div>';
+    ctx.app.appendChild(videoMenuEl);
+  }
+  function paintMenuInfo() {
+    if (!menuEl) return;
+    var track = ctx.selected() || {};
+    var info = (ctx.menuInfo && ctx.menuInfo()) || {};
+    var subs = {
+      artist: info.artist || track.artistName || track.artist || '',
+      album: info.album || track.album || '',
+      playlist: info.playlist || '主页'
+    };
+    var rows = menuEl.querySelectorAll('[data-menu-action]');
+    for (var i = 0; i < rows.length; i++) {
+      var small = rows[i].querySelector('small');
+      if (small) small.textContent = subs[rows[i].getAttribute('data-menu-action')] || '';
+    }
+  }
+  function paintItem() {
+    if (!itemEl) return;
+    var label = itemEl.querySelector('.cm-title-menu-label');
+    var note = itemEl.querySelector('.cm-title-menu-note');
+    label.textContent = state.active ? '关闭视频' : '观看视频';
+    if (state.active) note.textContent = '哔哩哔哩 MV';
+    else if (state.status === 'searching') note.textContent = '正在哔哩哔哩查找 MV…';
+    else if (state.status === 'ready') note.textContent = '哔哩哔哩 MV';
+    else if (state.status === 'none') note.textContent = '哔哩哔哩未找到 MV';
+    else if (state.status === 'error') note.textContent = '查找失败，点按重试';
+    else note.textContent = '哔哩哔哩 MV';
+    itemEl.disabled = false;
+    itemEl.classList.toggle('on', !!(videoMenuEl && !videoMenuEl.hidden));
+    if (menuEl) menuEl.classList.toggle('submenu-open', !!(videoMenuEl && !videoMenuEl.hidden));
+    paintCandidates();
+  }
+  function paintCandidates() {
+    var list = videoMenuEl && videoMenuEl.querySelector('.cm-title-menu-list');
+    if (!list) return;
+    var candidates = (!state.active && state.status === 'ready' && state.result && state.result.candidates) || [];
+    if (!candidates.length) {
+      var msg = state.status === 'searching' ? '正在哔哩哔哩查找 MV…'
+        : state.status === 'none' ? '哔哩哔哩未找到 MV，点按重试'
+        : state.status === 'error' ? '查找失败，点按重试' : '正在哔哩哔哩查找 MV…';
+      list.innerHTML = '<button type="button" class="cm-title-menu-candidate" data-bili-retry="1">' +
+        '<b>' + msg + '</b><small>哔哩哔哩</small></button>';
+      var retry = list.querySelector('[data-bili-retry]');
+      if (retry) retry.addEventListener('click', function (e) {
+        e.stopPropagation();
+        if (state.status === 'searching') return;
+        state.status = 'idle';
+        showMenu(menuAnchor, true);
+      });
+      return;
+    }
+    list.innerHTML = candidates.map(function (c, i) {
+      var best = state.result && c.bvid === state.result.bvid;
+      return '<button type="button" class="cm-title-menu-candidate' + (best ? ' on' : '') + '" data-bili-candidate="' + i + '">' +
+        '<b>' + esc(stripTags(c.title)) + '</b>' +
+        '<small>' + esc(c.author || '') + ' · ' + esc(c.duration || '') + (best ? ' · 推荐' : '') + '</small></button>';
+    }).join('');
+    var buttons = list.querySelectorAll('[data-bili-candidate]');
+    for (var i = 0; i < buttons.length; i++) buttons[i].addEventListener('click', function (e) {
+      e.stopPropagation();
+      var hit = candidates[+this.getAttribute('data-bili-candidate')];
+      hideMenu();
+      enterVideo(hit);
+    });
+  }
+  var menuAnchor = null;
+  /* Title sits under the cover near the bottom: the menu pops UP
+     above it, centred on the title. The video candidate panel
+     opens on the RIGHT of the menu (flips left if no room),
+     bottom-aligned with it. */
+  function positionMenu() {
+    if (!menuEl || menuEl.hidden || !menuAnchor) return;
+    var rect = menuAnchor.getBoundingClientRect(), appRect = ctx.app.getBoundingClientRect();
+    var left = rect.left - appRect.left + rect.width / 2 - menuEl.offsetWidth / 2;
+    menuEl.style.left = Math.max(12, Math.min(left, appRect.width - menuEl.offsetWidth - 12)) + 'px';
+    var top = rect.top - appRect.top - menuEl.offsetHeight - 10;
+    if (top < 12) top = Math.min(rect.bottom - appRect.top + 10, appRect.height - menuEl.offsetHeight - 12);
+    menuEl.style.top = Math.max(12, top) + 'px';
+    positionVideoMenu();
+  }
+  function positionVideoMenu() {
+    if (!videoMenuEl || videoMenuEl.hidden || !menuEl || menuEl.hidden) return;
+    var appRect = ctx.app.getBoundingClientRect();
+    var menuLeft = parseFloat(menuEl.style.left) || 12;
+    var menuTop = parseFloat(menuEl.style.top) || 12;
+    var left = menuLeft + menuEl.offsetWidth + 12;
+    if (left + videoMenuEl.offsetWidth > appRect.width - 12)
+      left = menuLeft - videoMenuEl.offsetWidth - 12;
+    videoMenuEl.style.left = Math.max(12, left) + 'px';
+    var top = menuTop + menuEl.offsetHeight - videoMenuEl.offsetHeight;
+    videoMenuEl.style.top = Math.max(12, Math.min(top, appRect.height - videoMenuEl.offsetHeight - 12)) + 'px';
+  }
+  function toggleVideoMenu() {
+    ensureAttached();
+    if (!videoMenuEl.hidden) { videoMenuEl.hidden = true; paintItem(); return; }
+    videoMenuEl.hidden = false;
+    paintItem();
+    positionVideoMenu();
+  }
+  function showMenu(anchor, keepVideo) {
+    ensureAttached();
+    var track = ctx.selected();
+    if (!track) return;
+    var key = track.id + '|' + track.title + '|' + track.artist;
+    if (key !== state.trackKey) { state.trackKey = key; state.status = 'idle'; state.result = null; }
+    if (anchor) menuAnchor = anchor;
+    menuEl.hidden = false;
+    if (!keepVideo) videoMenuEl.hidden = true;
+    paintMenuInfo();
+    paintItem();
+    positionMenu();
+    if (state.active || state.status === 'searching' || state.status === 'ready') return;
+    state.status = 'searching'; paintItem(); positionVideoMenu();
+    var seq = ++state.seq;
+    resolve(track, state.status === 'none' || state.status === 'error').then(function (result) {
+      if (seq !== state.seq || state.trackKey !== key) return;
+      state.result = result;
+      state.status = result ? 'ready' : 'none';
+      paintItem();
+      positionMenu();
+    }, function () {
+      if (seq !== state.seq || state.trackKey !== key) return;
+      state.status = 'error'; paintItem(); positionVideoMenu();
+    });
+  }
+  function hideMenu() {
+    if (menuEl) menuEl.hidden = true;
+    if (videoMenuEl) videoMenuEl.hidden = true;
+  }
+  function menuOpen() { return menuEl && !menuEl.hidden; }
+  function videoMenuOpen() { return videoMenuEl && !videoMenuEl.hidden; }
+
+  function buildOverlay() {
+    overlay = document.createElement('div');
+    overlay.className = 'cm-bili-video';
+    overlay.hidden = true;
+    overlay.innerHTML = '<canvas class="cm-bili-canvas"></canvas><video playsinline disablepictureinpicture preload="none"></video>' +
+      '<button type="button" class="cm-bili-center-play" aria-label="暂停" hidden>' +
+      '<svg class="cm-bili-icon-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>' +
+      '<svg class="cm-bili-icon-pause" viewBox="0 0 24 24"><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z" fill="currentColor"/></svg></button>' +
+      '<div class="cm-bili-loading" hidden><div class="cm-bili-loading-bg"></div><div class="cm-bili-loading-shade"></div>' +
+      '<img class="cm-bili-loading-thumb" alt="" decoding="async">' +
+      '<div class="cm-bili-loading-text"><b></b><span></span></div>' +
+      '<div class="cm-bili-spinner" aria-hidden="true"></div>' +
+      '<div class="cm-bili-loading-status">正在寻找视频…</div>' +
+      '<button type="button" class="cm-bili-pill cm-bili-loading-retry" hidden>重试</button></div>' +
+      '<div class="cm-bili-bar">' +
+      '<span class="cm-bili-pill cm-bili-sync"><i></i><em>播放中</em></span>' +
+      '<span class="cm-bili-spacer"></span>' +
+      '<button type="button" class="cm-bili-pill cm-bili-choose">选择视频</button>' +
+      '<button type="button" class="cm-bili-round cm-bili-retry" aria-label="重试"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 3v4h-4"/></svg></button>' +
+      '<button type="button" class="cm-bili-round cm-bili-close" aria-label="关闭视频">×</button></div>' +
+      '<div class="cm-bili-progress" role="slider" aria-label="视频进度">' +
+      '<span class="cm-bili-progress-now">0:00</span>' +
+      '<span class="cm-bili-progress-track"><span class="cm-bili-progress-fill"></span><span class="cm-bili-progress-knob"></span></span>' +
+      '<span class="cm-bili-progress-left">-0:00</span></div>' +
+      '<div class="cm-bili-transport">' +
+      '<button type="button" class="cm-bili-transport-btn cm-bili-prev" aria-label="上一首"><svg viewBox="0 0 24 24"><path d="M21 6.2v11.6a.8.8 0 0 1-1.2.7L11 13v4.8a.8.8 0 0 1-1.2.7L1.2 12.7a.8.8 0 0 1 0-1.4l8.6-5.8A.8.8 0 0 1 11 6.2V11l8.8-5.5a.8.8 0 0 1 1.2.7z" fill="currentColor"/></svg></button>' +
+      '<button type="button" class="cm-bili-transport-btn cm-bili-transport-play" aria-label="暂停">' +
+      '<svg class="cm-bili-icon-play" viewBox="0 0 24 24"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z" fill="currentColor"/></svg>' +
+      '<svg class="cm-bili-icon-pause" viewBox="0 0 24 24"><rect x="5.5" y="4" width="4.5" height="16" rx="1.2" fill="currentColor"/><rect x="14" y="4" width="4.5" height="16" rx="1.2" fill="currentColor"/></svg></button>' +
+      '<button type="button" class="cm-bili-transport-btn cm-bili-next" aria-label="下一首"><svg viewBox="0 0 24 24"><path d="M3 6.2v11.6a.8.8 0 0 0 1.2.7L13 13v4.8a.8.8 0 0 0 1.2.7l8.6-5.8a.8.8 0 0 0 0-1.4L14.2 5.5A.8.8 0 0 0 13 6.2V11L4.2 5.5A.8.8 0 0 0 3 6.2z" fill="currentColor"/></svg></button></div>' +
+      '<span class="cm-bili-pill cm-bili-title"></span>' +
+      '<button type="button" class="cm-bili-pill cm-bili-aspect">完整</button>' +
+      '<div class="cm-bili-list" hidden></div>';
+    ctx.app.appendChild(overlay);
+    video = overlay.querySelector('video');
+    canvas = overlay.querySelector('.cm-bili-canvas');
+    canvasCtx = canvas.getContext('2d');
+    overlay.querySelector('.cm-bili-close').addEventListener('click', function (e) {
+      e.stopPropagation(); stopVideo();
+    });
+    overlay.querySelector('.cm-bili-retry').addEventListener('click', function (e) {
+      e.stopPropagation(); retryVideo();
+    });
+    overlay.querySelector('.cm-bili-loading-retry').addEventListener('click', function (e) {
+      e.stopPropagation(); if (!state.pendingHit) state.status = 'idle'; enterVideo(state.pendingHit);
+    });
+    overlay.querySelector('.cm-bili-choose').addEventListener('click', function (e) {
+      e.stopPropagation(); toggleChooser();
+    });
+    overlay.querySelector('.cm-bili-aspect').addEventListener('click', function (e) {
+      e.stopPropagation();
+      aspectIndex = (aspectIndex + 1) % aspectModes.length;
+      applyAspect(true);
+    });
+    overlay.querySelector('.cm-bili-center-play').addEventListener('click', function (e) {
+      e.stopPropagation(); togglePlay();
+    });
+    overlay.querySelector('.cm-bili-transport-play').addEventListener('click', function (e) {
+      e.stopPropagation(); togglePlay();
+    });
+    overlay.querySelector('.cm-bili-prev').addEventListener('click', function (e) {
+      e.stopPropagation(); skipVideo(-1);
+    });
+    overlay.querySelector('.cm-bili-next').addEventListener('click', function (e) {
+      e.stopPropagation(); skipVideo(1);
+    });
+    bindProgress();
+    overlay.addEventListener('click', function (e) {
+      var list = overlay.querySelector('.cm-bili-list');
+      if (list && !list.hidden) {
+        if (!(e.target.closest && e.target.closest('.cm-bili-list'))) list.hidden = true;
+        showControls(true, true); return;
+      }
+      if (e.target.closest && e.target.closest('.cm-bili-bar,.cm-bili-title,.cm-bili-aspect,.cm-bili-loading,.cm-bili-progress,.cm-bili-transport')) { showControls(true, true); return; }
+      // Picture tap only shows/hides controls; never pause/play.
+      // While user-paused keep controls pinned so the centre play
+      // button stays reachable.
+      if (state.controls && !state.userPaused) showControls(false);
+      else showControls(true, true);
+    });
+    video.addEventListener('loadedmetadata', function () { if (!state.active) return;
+      state.started = true; state.lastPlayTry = 0;
+      if (state.seekTo >= 0 && isFinite(video.duration) && video.duration > 0) {
+        try { video.currentTime = Math.max(0, Math.min(state.seekTo, video.duration - 0.2)); } catch (ignore) {}
+      }
+      state.seekTo = -1;
+      tryPlay();
+    });
+    video.addEventListener('canplay', function () { if (!state.active) return; state.started = true; state.lastProgressAt = Date.now(); state.lastPlayTry = 0; hideLoading(); tryPlay(); paintPlayState(); paintProgress(); });
+    video.addEventListener('timeupdate', paintProgress);
+    video.addEventListener('durationchange', paintProgress);
+    video.addEventListener('seeked', function () { state.lastProgressAt = Date.now(); paintProgress(); });
+    video.addEventListener('play', function () { state.started = true; paintPlayState(); });
+    video.addEventListener('pause', function () { paintPlayState(); });
+    video.addEventListener('ended', function () { if (state.active) videoEnded(); });
+    video.addEventListener('waiting', function () { if (state.active) { setSyncPill('缓冲中', false); if (video.readyState < 3) showLoading('正在加载视频…'); } });
+    video.addEventListener('error', function () { if (state.active) recoverVideo('error'); });
+  }
+
+  function fmtTime(sec) {
+    if (!isFinite(sec) || sec < 0) sec = 0;
+    sec = Math.floor(sec);
+    var m = Math.floor(sec / 60), s = sec % 60;
+    return m + ':' + (s < 10 ? '0' : '') + s;
+  }
+  function videoDuration() {
+    if (video && isFinite(video.duration) && video.duration > 0) return video.duration;
+    return (state.result && state.result.videoDuration) || 0;
+  }
+  function paintProgress() {
+    if (!overlay || !video) return;
+    var dur = videoDuration();
+    var cur = progressDragging && progressRatio >= 0 && dur > 0
+      ? progressRatio * dur : Math.max(0, video.currentTime || 0);
+    var ratio = dur > 0 ? Math.max(0, Math.min(1, cur / dur)) : 0;
+    var fill = overlay.querySelector('.cm-bili-progress-fill');
+    var knob = overlay.querySelector('.cm-bili-progress-knob');
+    var now = overlay.querySelector('.cm-bili-progress-now');
+    var left = overlay.querySelector('.cm-bili-progress-left');
+    if (fill) fill.style.width = (ratio * 100) + '%';
+    if (knob) knob.style.left = (ratio * 100) + '%';
+    if (now) now.textContent = fmtTime(cur);
+    if (left) left.textContent = '-' + fmtTime(Math.max(0, dur - cur));
+  }
+  /* Drag/tap on the progress bar seeks the video. Preview follows
+     the finger; the seek itself lands on release (repeated seeks
+     while dragging stall the CDN stream). Controls stay pinned
+     during the drag and the play/pause state is preserved. */
+  function bindProgress() {
+    var bar = overlay.querySelector('.cm-bili-progress');
+    var track = overlay.querySelector('.cm-bili-progress-track');
+    if (!bar || !track) return;
+    function ratioAt(clientX) {
+      var rect = track.getBoundingClientRect();
+      if (!rect.width) return 0;
+      return Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+    }
+    function pointX(e) {
+      if (e.touches && e.touches.length) return e.touches[0].clientX;
+      if (e.changedTouches && e.changedTouches.length) return e.changedTouches[0].clientX;
+      return e.clientX;
+    }
+    function down(e) {
+      e.stopPropagation(); e.preventDefault();
+      if (!state.active || videoDuration() <= 0) return;
+      progressDragging = true;
+      progressRatio = ratioAt(pointX(e));
+      clearTimeout(controlsTimer);
+      overlay.classList.add('progress-dragging');
+      paintProgress();
+    }
+    function move(e) {
+      if (!progressDragging) return;
+      e.stopPropagation(); e.preventDefault();
+      progressRatio = ratioAt(pointX(e));
+      paintProgress();
+    }
+    function up(e) {
+      if (!progressDragging) return;
+      e.stopPropagation(); e.preventDefault();
+      progressRatio = ratioAt(pointX(e));
+      var dur = videoDuration();
+      progressDragging = false;
+      overlay.classList.remove('progress-dragging');
+      if (dur > 0 && video) {
+        try { video.currentTime = Math.max(0, Math.min(progressRatio * dur, dur - 0.2)); } catch (ignore) {}
+        state.lastProgressAt = Date.now();
+        state.lastVideoTime = video.currentTime || 0;
+        if (!state.userPaused) { state.lastPlayTry = 0; tryPlay(); }
+      }
+      progressRatio = -1;
+      paintProgress();
+      showControls(true, true);
+    }
+    bar.addEventListener('touchstart', down, false);
+    bar.addEventListener('touchmove', move, false);
+    bar.addEventListener('touchend', up, false);
+    bar.addEventListener('touchcancel', up, false);
+    bar.addEventListener('mousedown', down, false);
+    document.addEventListener('mousemove', move, false);
+    document.addEventListener('mouseup', up, false);
+    bar.addEventListener('click', function (e) { e.stopPropagation(); e.preventDefault(); }, false);
+  }
+  function applyAspect(user) {
+    var mode = aspectModes[aspectIndex];
+    overlay.querySelector('.cm-bili-aspect').textContent = mode;
+    overlay.classList.toggle('fit-cover', mode === '填充');
+    overlay.classList.toggle('fit-portrait', mode === '9:16');
+    showControls(true, user);
+  }
+  function toggleChooser() {
+    var list = overlay.querySelector('.cm-bili-list');
+    if (!list.hidden) { list.hidden = true; showControls(true, true); return; }
+    var candidates = (state.result && state.result.candidates) || [];
+    list.innerHTML = candidates.map(function (c, i) {
+      var on = state.result && c.bvid === state.result.bvid;
+      return '<button type="button" class="cm-bili-option' + (on ? ' on' : '') + '" data-bili-option="' + i + '">' +
+        '<b>' + esc(stripTags(c.title)) + '</b>' +
+        '<small>' + esc(c.author || '') + ' · ' + esc(c.duration || '') + '</small></button>';
+    }).join('') || '<div class="cm-bili-option">没有其他候选</div>';
+    list.hidden = false;
+    showControls(true, true);
+    var buttons = list.querySelectorAll('[data-bili-option]');
+    for (var i = 0; i < buttons.length; i++) buttons[i].addEventListener('click', function (e) {
+      e.stopPropagation();
+      list.hidden = true;
+      switchVideo(candidates[+this.getAttribute('data-bili-option')]);
+    });
+  }
+  function switchVideo(hit, force) {
+    if (!hit || !state.active) return;
+    // Re-selecting the video already playing must not reload the
+    // stream: just close the chooser and keep/resume playback.
+    if (!force && state.result && hit.bvid === state.result.bvid) {
+      if (!state.userPaused) { state.lastPlayTry = 0; tryPlay(); }
+      paintPlayState();
+      return;
+    }
+    var seq = ++switchSeq;
+    state.seekTo = Math.max(0, (video && video.currentTime) || 0);
+    setSyncPill('加载中', false);
+    resolveStream(hit).then(function (result) {
+      if (seq !== switchSeq || !state.active) return;
+      if (!result) { ctx.toast('这个视频取流失败'); paintPlayState(); return; }
+      result.candidates = state.result.candidates;
+      state.result = result;
+      state.retries = 0;
+      loadVideo(result);
+    }, function () {
+      if (seq !== switchSeq || !state.active) return;
+      ctx.toast('这个视频取流失败'); paintPlayState();
+    });
+  }
+  function retryVideo() {
+    if (!state.active || !state.result) return;
+    var candidates = state.result.candidates || [];
+    for (var i = 0; i < candidates.length; i++)
+      if (candidates[i].bvid === state.result.bvid) { switchVideo(candidates[i], true); return; }
+  }
+  function setSyncPill(text, ok) {
+    var pill = overlay && overlay.querySelector('.cm-bili-sync');
+    if (!pill) return;
+    pill.querySelector('em').textContent = text;
+    pill.classList.toggle('ok', !!ok);
+  }
+  function showControls(on, user) {
+    if (user) state.keepControlsHidden = false;
+    else if (on && state.keepControlsHidden) on = false;
+    state.controls = on;
+    if (overlay) overlay.classList.toggle('controls-off', !on);
+    /* Centre button hidden-attr is keyed to state.controls in
+       paintPlayState, but the sync loop only repainted while
+       paused: after auto-hide, re-showing controls left the centre
+       button hidden while playing (Kenny v255 screenshot). */
+    paintPlayState();
+    clearTimeout(controlsTimer);
+    if (on && state.active && !state.userPaused) controlsTimer = setTimeout(function () {
+      var list = overlay && overlay.querySelector('.cm-bili-list');
+      if (progressDragging || (list && !list.hidden)) { showControls(true); return; }
+      showControls(false);
+    }, 3500);
+  }
+  function tryPlay() {
+    if (!video || !state.active || state.userPaused) return;
+    var now = Date.now();
+    if (now - state.lastPlayTry < 800) return;
+    state.lastPlayTry = now;
+    video.muted = false;
+    video.volume = 1;
+    try { var p = video.play(); if (p && p.catch) p.catch(function () {}); } catch (ignore) {}
+  }
+  function paintPlayState() {
+    if (!overlay || !video) return;
+    var centre = overlay.querySelector('.cm-bili-center-play');
+    var ready = state.active && (state.started || video.readyState >= 2) && !state.recovering &&
+      overlay.querySelector('.cm-bili-loading').hidden;
+    if (centre) {
+      centre.hidden = !(ready && (state.controls || video.paused));
+      centre.classList.toggle('is-paused', !!video.paused);
+      centre.setAttribute('aria-label', video.paused ? '播放' : '暂停');
+    }
+    var tPlay = overlay.querySelector('.cm-bili-transport-play');
+    if (tPlay) {
+      tPlay.classList.toggle('is-paused', !!video.paused);
+      tPlay.setAttribute('aria-label', video.paused ? '播放' : '暂停');
+    }
+    if (state.active && (state.started || video.readyState >= 2))
+      setSyncPill(video.paused ? '已暂停' : '播放中', !video.paused);
+  }
+  function togglePlay() {
+    if (!state.active || !video) return;
+    showControls(true, true);
+    if (!overlay.querySelector('.cm-bili-loading').hidden) return;
+    if (video.paused) { state.userPaused = false; state.lastPlayTry = 0; tryPlay(); showControls(true, true); }
+    else { state.userPaused = true; video.pause(); showControls(true, true); }
+    paintPlayState();
+  }
+
+  /* Emulator WebView composites the <video> hardware surface white
+     and ON TOP of DOM controls (Kenny Mac emulator screenshot: white
+     picture, white pills/centre button; phone fine). Same fix as
+     the Apple dynamic cover (v215): decode in a hidden video, draw
+     frames to a canvas the controls can sit above. White-frame
+     sampling then drops qn 64->32->16 if frames still come white. */
+  function drawFrame() {
+    drawRaf = 0;
+    if (!state.active || !video || !canvasCtx) return;
+    if (video.readyState >= 2 && video.videoWidth > 0) {
+      var w = Math.min(1280, video.videoWidth);
+      var h = Math.round(w * video.videoHeight / video.videoWidth);
+      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+      try { canvasCtx.drawImage(video, 0, 0, w, h); } catch (ignore) {}
+      sampleWhite();
+    }
+    drawRaf = requestAnimationFrame(drawFrame);
+  }
+  function startDraw() { if (!drawRaf) drawRaf = requestAnimationFrame(drawFrame); }
+  function stopDraw() { if (drawRaf) cancelAnimationFrame(drawRaf); drawRaf = 0; whiteStreak = 0; }
+  function sampleWhite() {
+    var now = Date.now();
+    if (now - lastSampleAt < 700 || video.paused || !state.started) return;
+    lastSampleAt = now;
+    try {
+      var d = canvasCtx.getImageData(0, 0, canvas.width, canvas.height).data;
+      var sum = 0, min = 255, n = 0, step = Math.max(4, Math.floor(d.length / 4000 / 4) * 4);
+      for (var i = 0; i < d.length; i += step) {
+        var lum = (d[i] + d[i + 1] + d[i + 2]) / 3;
+        sum += lum; if (lum < min) min = lum; n++;
+      }
+      if (n && sum / n > 248 && min > 235) whiteStreak++; else whiteStreak = 0;
+    } catch (ignore) { whiteStreak = 0; }
+    if (whiteStreak >= 3) { whiteStreak = 0; fallbackQuality(); }
+  }
+  function fallbackQuality() {
+    if (!state.active || state.recovering || !state.result) return;
+    var qn = state.result.qn || 64;
+    var next = qn > 32 ? 32 : qn > 16 ? 16 : 0;
+    if (!next) return;
+    var candidates = state.result.candidates || [], hit = null;
+    for (var i = 0; i < candidates.length; i++)
+      if (candidates[i].bvid === state.result.bvid) hit = candidates[i];
+    if (!hit) hit = { bvid: state.result.bvid, title: state.result.title };
+    state.recovering = true;
+    state.seekTo = Math.max(0, video.currentTime || 0);
+    setSyncPill('正在切换清晰度…', false);
+    resolveStream(hit, next).then(function (result) {
+      state.recovering = false;
+      if (!state.active || !result) return;
+      result.candidates = candidates;
+      state.result = result;
+      loadVideo(result);
+    }, function () { state.recovering = false; });
+  }
+  function loadVideo(result) {
+    ensureAttached();
+    overlay.querySelector('.cm-bili-title').textContent = result.title || '';
+    state.lastProgressAt = Date.now();
+    state.lastVideoTime = -1;
+    state.started = false;
+    state.lastPlayTry = 0;
+    video.muted = false;
+    video.volume = 1;
+    video.setAttribute('playsinline', '');
+    video.src = '/api/frame/bili/stream?url=' + encodeURIComponent(result.url);
+    try { video.load(); } catch (ignore) {}
+    progressDragging = false; progressRatio = -1;
+    paintProgress();
+    startDraw();
+    tryPlay();
+  }
+  // Stream URLs expire and the CDN drops connections; re-resolve and
+  // reload at the synced position instead of giving up on first error.
+  function recoverVideo(why) {
+    if (!state.active || state.recovering || state.pendingHit) return;
+    if (state.retries >= 2) { stopVideo(); ctx.toast('MV 播放失败，歌曲继续播放'); return; }
+    state.retries++;
+    state.recovering = true;
+    state.seekTo = Math.max(0, (video && video.currentTime) || 0);
+    setSyncPill('重新连接中', false); showLoading('正在重新连接…');
+    var candidates = (state.result && state.result.candidates) || [], hit = null;
+    for (var i = 0; i < candidates.length; i++)
+      if (candidates[i].bvid === state.result.bvid) hit = candidates[i];
+    var job = hit ? resolveStream(hit) : Promise.resolve(null);
+    job.then(function (result) {
+      state.recovering = false;
+      if (!state.active) return;
+      if (!result) { recoverVideo(why); return; }
+      result.candidates = candidates;
+      state.result = result;
+      loadVideo(result);
+    }, function () { state.recovering = false; if (state.active) recoverVideo(why); });
+  }
+
+  function artUrl(track, size, ambient) {
+    var url = String((track && track.art) || '');
+    if (/^\/api\/airplay\/art\?v=\d+$/.test(url)) return url + (ambient ? '&ambient=1' : '');
+    if (!/^https?:\/\/[a-z0-9.-]+\.music\.126\.net\//i.test(url)) return '';
+    return '/api/frame/netease/art?url=' + encodeURIComponent(url.replace(/^http:/i, 'https:')) +
+      '&size=' + size + (ambient ? '&ambient=1' : '');
+  }
+  function loadingLyric(track) {
+    var act = ctx.app.querySelector('.cm-lyric-line.active .cm-lyric-main');
+    var text = act ? String(act.textContent || '').trim() : '';
+    return text || (track && track.title) || '';
+  }
+  function showLoading(status, failed) {
+    ensureAttached();
+    var track = ctx.selected(), box = overlay.querySelector('.cm-bili-loading');
+    var bg = artUrl(track, 192, true), thumb = artUrl(track, 256, false);
+    overlay.querySelector('.cm-bili-loading-bg').style.backgroundImage = bg ? "url('" + bg + "')" : '';
+    var img = overlay.querySelector('.cm-bili-loading-thumb');
+    img.style.display = thumb ? '' : 'none';
+    if (thumb && img.getAttribute('src') !== thumb) img.setAttribute('src', thumb);
+    overlay.querySelector('.cm-bili-loading-text b').textContent = loadingLyric(track);
+    overlay.querySelector('.cm-bili-loading-text span').textContent =
+      track ? track.title + (track.artist ? ' · ' + track.artist : '') : '';
+    overlay.querySelector('.cm-bili-loading-status').textContent = status || '正在寻找视频…';
+    overlay.querySelector('.cm-bili-spinner').style.display = failed ? 'none' : '';
+    overlay.querySelector('.cm-bili-loading-retry').hidden = !failed;
+    box.hidden = false;
+    overlay.classList.add('is-loading');
+  }
+  function hideLoading() {
+    if (!overlay) return;
+    overlay.querySelector('.cm-bili-loading').hidden = true;
+    overlay.classList.remove('is-loading');
+  }
+  // Mochy flow: enter fullscreen first, search behind the loading
+  // screen (blurred cover, big lyric, spinner), then play in place.
+  function enterVideo(hit) {
+    ensureAttached();
+    var track = ctx.selected();
+    if (!track) return;
+    var key = track.id + '|' + track.title + '|' + track.artist;
+    if (key !== state.trackKey) { state.trackKey = key; state.status = 'idle'; state.result = null; }
+    state.active = true;
+    state.started = false; state.lastProgressAt = Date.now(); state.retries = 0; state.recovering = false;
+    if (ctx.onVideoActive) ctx.onVideoActive(true);
+    state.userPaused = false;
+    state.keepControlsHidden = false;
+    state.wasPlaying = ctx.isPlaying ? ctx.isPlaying() : !ctx.audio.paused;
+    state.entryPosition = ctx.position() || 0;
+    /* Pause through the playback module, not audio.pause() alone:
+       its nativePause handler flips wanted=false, and a later bare
+       audio.play() then never emits playing=true (v239 button bug). */
+    if (ctx.pauseSong) ctx.pauseSong();
+    else try { ctx.audio.pause(); } catch (ignore) {}
+    overlay.hidden = false;
+    overlay.querySelector('.cm-bili-list').hidden = true;
+    showControls(true);
+    clearInterval(syncTimer);
+    syncTimer = setInterval(syncNow, 250);
+    paintItem();
+    if (hit && state.result && (hit.bvid !== state.result.bvid || streamStale(state.result))) {
+      // Candidate picked from the title menu: resolve its stream
+      // behind the loading screen, keep the candidate list.
+      state.pendingHit = hit;
+      showLoading('正在加载视频…');
+      var candidates = state.result.candidates || [], hseq = ++state.seq;
+      resolveStream(hit).then(function (result) {
+        if (hseq !== state.seq || !state.active || state.trackKey !== key) return;
+        if (!result) { showLoading('这个视频取流失败，请重试', true); return; }
+        result.candidates = candidates;
+        state.result = result;
+        state.status = 'ready';
+        state.pendingHit = null;
+        paintItem();
+        startVideo();
+      }, function () {
+        if (hseq !== state.seq || !state.active || state.trackKey !== key) return;
+        showLoading('这个视频取流失败，请重试', true);
+      });
+      return;
+    }
+    state.pendingHit = null;
+    if (state.status === 'ready' && state.result && state.result.url && !streamStale(state.result)) { showLoading('正在加载视频…'); startVideo(); return; }
+    if (state.status === 'ready' && state.result && state.result.candidates && state.result.candidates.length) { enterVideo(state.result.candidates[0]); return; }
+    showLoading('正在寻找视频…');
+    state.status = 'searching'; paintItem();
+    var seq = ++state.seq;
+    resolve(track).then(function (result) {
+      if (seq !== state.seq || !state.active || state.trackKey !== key) return;
+      state.result = result;
+      state.status = result ? 'ready' : 'none';
+      paintItem();
+      if (result) { showLoading('正在加载视频…'); startVideo(); }
+      else showLoading('哔哩哔哩未找到 MV', true);
+    }, function () {
+      if (seq !== state.seq || !state.active || state.trackKey !== key) return;
+      state.status = 'error'; paintItem();
+      showLoading('查找失败，请重试', true);
+    });
+  }
+  function startVideo() {
+    ensureAttached();
+    var track = ctx.selected(), result = state.result;
+    if (!track || !result) return;
+    var diff = (result.videoDuration || 0) - (track.duration || 0);
+    state.offset = diff > 2 && diff < 40 ? diff / 2 : 0;
+    state.active = true;
+    state.retries = 0;
+    state.seekTo = Math.max(0, state.entryPosition + state.offset);
+    overlay.hidden = false;
+    overlay.querySelector('.cm-bili-list').hidden = true;
+    applyAspect();
+    setSyncPill('加载中', false);
+    loadVideo(result);
+    showControls(true);
+    clearInterval(syncTimer);
+    syncTimer = setInterval(syncNow, 250);
+    paintItem();
+    state.advancing = false;
+    prefetchNext();
+  }
+  function stopVideo(opts) {
+    var resumeAt = -1, wasActive = state.active;
+    if (opts && typeof opts.resumeAt === 'number') resumeAt = opts.resumeAt;
+    else if (state.advancing === 'next') resumeAt = 0; // closing while next MV loads: play its audio from 0
+    else if (state.active && state.started && video && video.currentTime > 0)
+      resumeAt = Math.max(0, video.currentTime - state.offset);
+    if (opts && typeof opts.play === 'boolean') state.wasPlaying = opts.play;
+    state.active = false;
+    state.seq++;
+    clearTimeout(controlsTimer); controlsTimer = 0;
+    clearInterval(syncTimer); syncTimer = 0;
+    state.recovering = false; state.retries = 0; state.seekTo = -1;
+    state.lastVideoTime = -1; state.lastPlayTry = 0;
+    stopDraw();
+    if (canvasCtx && canvas) canvasCtx.clearRect(0, 0, canvas.width, canvas.height);
+    if (video) { try { video.pause(); video.removeAttribute('src'); video.load(); } catch (ignore) {} }
+    if (overlay) {
+      overlay.hidden = true;
+      overlay.classList.remove('controls-off');
+      overlay.classList.remove('is-loading');
+      hideLoading();
+      /* Drop the blurred loading backdrop, thumbnail, chooser list and
+         title, then detach the whole overlay: a hidden-but-attached
+         <video> keeps its decoder/surface alive in Android WebView and
+         the lyric sweep stutters after closing the MV. ensureAttached()
+         re-adds it on the next enter. */
+      overlay.querySelector('.cm-bili-loading-bg').style.backgroundImage = '';
+      var thumb = overlay.querySelector('.cm-bili-loading-thumb');
+      thumb.removeAttribute('src'); thumb.style.display = 'none';
+      var list = overlay.querySelector('.cm-bili-list');
+      list.hidden = true; list.innerHTML = '';
+      overlay.querySelector('.cm-bili-title').textContent = '';
+      if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+    }
+    if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen();
+    if (resumeAt >= 0 && isFinite(ctx.audio.duration) && ctx.audio.duration > 0)
+      resumeAt = Math.min(resumeAt, Math.max(0, ctx.audio.duration - 0.2));
+    /* Resume through the playback state machine so S.playing (and the
+       bottom play/pause button) follows the actual audio. */
+    if (ctx.resumeSong) ctx.resumeSong(resumeAt, state.wasPlaying);
+    else {
+      if (resumeAt >= 0) try { ctx.audio.currentTime = resumeAt; } catch (ignore) {}
+      if (state.wasPlaying) try { var p = ctx.audio.play(); if (p && p.catch) p.catch(function () {}); } catch (ignore) {}
+    }
+    state.wasPlaying = false;
+    state.pendingHit = null;
+    state.advancing = false;
+    state.keepControlsHidden = false;
+    state.userPaused = false;
+    state.started = false;
+    progressDragging = false; progressRatio = -1;
+    paintItem();
+    if (wasActive && ctx.onVideoActive) ctx.onVideoActive(false);
+  }
+  /* v255: while this MV plays, pre-search the NEXT track's MV so
+     the ended-switch is instant. resolve() caches by track key and
+     also resolves the best stream; a stream older than 8 min is
+     re-resolved at switch time. */
+  var nextPrefetchKey = '', nextPrefetchTimer = 0;
+  function prefetchNext() {
+    if (!ctx.nextTrack) return;
+    clearTimeout(nextPrefetchTimer);
+    nextPrefetchTimer = setTimeout(function () {
+      nextPrefetchTimer = 0;
+      if (!state.active || state.advancing) return;
+      var next = ctx.nextTrack();
+      if (!next || !next.id || !next.title || next.unavailable) return;
+      var key = trackKeyOf(next);
+      if (key === state.trackKey || key === nextPrefetchKey) return;
+      nextPrefetchKey = key;
+      resolve(next).then(function () {}, function () {});
+    }, 2000);
+  }
+  function fallbackToAudio(message) {
+    stopVideo({ resumeAt: 0, play: true });
+    if (message) ctx.toast(message);
+  }
+  function playNextVideo(track) {
+    var key = trackKeyOf(track);
+    state.advancing = 'next';
+    state.trackKey = key;
+    state.status = 'searching';
+    state.result = null;
+    state.entryPosition = 0;
+    state.wasPlaying = true;
+    state.userPaused = false;
+    state.started = false;
+    state.retries = 0;
+    state.pendingHit = null;
+    showLoading('正在寻找视频…');
+    paintItem();
+    resolve(track).then(function (result) {
+      if (!state.active || state.trackKey !== key) return;
+      if (!result || !result.candidates || !result.candidates.length) {
+        state.status = 'none';
+        fallbackToAudio((state.advanceLabel || '下一首') + '未找到 MV，播放音频');
+        return;
+      }
+      var use = function (ready) {
+        if (!state.active || state.trackKey !== key) return;
+        if (!ready || !ready.url) { fallbackToAudio((state.advanceLabel || '下一首') + ' MV 取流失败，播放音频'); return; }
+        ready.candidates = result.candidates;
+        state.result = ready;
+        state.status = 'ready';
+        showLoading('正在加载视频…');
+        startVideo();
+      };
+      if (result.url && !streamStale(result)) use(result);
+      else {
+        var hit = result.candidates[0];
+        for (var i = 0; i < result.candidates.length; i++)
+          if (result.candidates[i].bvid === result.bvid) hit = result.candidates[i];
+        resolveStream(hit).then(use, function () { use(null); });
+      }
+    }, function () {
+      if (!state.active || state.trackKey !== key) return;
+      state.status = 'error';
+      fallbackToAudio((state.advanceLabel || '下一首') + ' MV 查找失败，播放音频');
+    });
+  }
+  /* Bottom transport prev/next: switch track (manual skip, so
+     single-repeat does not pin it) and play that track's MV
+     fullscreen; no MV -> audio fallback via playNextVideo.
+     At queue start/end advance reports null and the current MV
+     keeps playing. */
+  function skipVideo(direction) {
+    if (!state.active || state.advancing) return;
+    var skip = ctx.skipForVideo || (direction > 0 ? ctx.advanceForVideo : null);
+    if (!skip) return;
+    state.keepControlsHidden = false;
+    state.advancing = 'wait';
+    state.advanceLabel = direction < 0 ? '上一首' : '下一首';
+    state.userPaused = false;
+    if (video) { try { video.pause(); } catch (ignore) {} }
+    showLoading('正在寻找' + state.advanceLabel + ' MV…');
+    showControls(true);
+    skip(direction, function (track) {
+      if (!state.active) { if (track && ctx.resumeSong) ctx.resumeSong(0, true); return; }
+      state.advancing = false;
+      if (!track) {
+        hideLoading();
+        state.lastPlayTry = 0;
+        showControls(true);
+        tryPlay();
+        paintPlayState();
+        return;
+      }
+      if (trackKeyOf(track) === state.trackKey) {
+        hideLoading();
+        state.seekTo = 0;
+        try { video.currentTime = 0; } catch (ignore) {}
+        state.lastPlayTry = 0;
+        showControls(true);
+        tryPlay();
+        paintPlayState();
+        return;
+      }
+      playNextVideo(track);
+    });
+  }
+  function videoEnded() {
+    if (!state.active || state.advancing) return;
+    /* Auto transition: hide controls and keep them hidden through
+       the loading screen into the next MV until the user taps. */
+    state.keepControlsHidden = true;
+    showControls(false);
+    var next = ctx.nextTrack ? ctx.nextTrack() : null;
+    if (next && trackKeyOf(next) === state.trackKey) {
+      /* 单曲循环 / single-track loop: replay this MV. */
+      state.userPaused = false;
+      state.seekTo = 0;
+      try { video.currentTime = 0; } catch (ignore) {}
+      state.lastPlayTry = 0;
+      tryPlay();
+      paintPlayState();
+      return;
+    }
+    if (!ctx.advanceForVideo) { stopVideo(); ctx.toast('MV 播放完毕，歌曲继续播放'); return; }
+    state.advancing = 'wait';
+    state.advanceLabel = '下一首';
+    state.userPaused = false;
+    showLoading('正在寻找下一首 MV…');
+    showControls(true);
+    ctx.advanceForVideo(function (track) {
+      if (!state.active) { if (track && ctx.resumeSong) ctx.resumeSong(0, true); return; }
+      state.advancing = false;
+      if (!track) { stopVideo(); ctx.toast('已到歌单末尾'); return; }
+      if (trackKeyOf(track) === state.trackKey) {
+        /* Pagination landed back on the same track (repeat). */
+        hideLoading();
+        state.seekTo = 0;
+        try { video.currentTime = 0; } catch (ignore) {}
+        state.lastPlayTry = 0;
+        tryPlay();
+        return;
+      }
+      playNextVideo(track);
+    });
+  }
+  function syncNow() {
+    if (!state.active || !video) return;
+    var track = ctx.selected();
+    var key = track ? track.id + '|' + track.title + '|' + track.artist : '';
+    if (!track || key !== state.trackKey) { stopVideo(); state.trackKey = key; state.status = 'idle'; state.result = null; return; }
+    // Player re-renders rewrite app.innerHTML and wipe the overlay node;
+    // re-attach or the video vanishes/pauses mid-playback.
+    if (overlay.parentNode !== ctx.app) { ensureAttached(); tryPlay(); }
+    paintProgress();
+    if (!overlay.querySelector('.cm-bili-loading').hidden)
+      overlay.querySelector('.cm-bili-loading-text b').textContent = loadingLyric(track);
+    if (state.userPaused) { state.lastProgressAt = Date.now(); paintPlayState(); return; }
+    if (video.paused) {
+      // A reload/switch can land paused (play() swallowed by the
+      // throttle or interrupted by the seek); keep retrying instead
+      // of sitting at 加载中 forever. Stall-recover if the new
+      // stream never reaches a frame.
+      if (video.readyState >= 2) { state.started = true; hideLoading(); tryPlay(); }
+      else if (!state.pendingHit && overlay.querySelector('.cm-bili-loading').hidden && !state.recovering && Date.now() - state.lastProgressAt > 15000) {
+        state.lastProgressAt = Date.now(); recoverVideo('stall');
+      }
+      paintPlayState(); return;
+    }
+    if (Math.abs((video.currentTime || 0) - state.lastVideoTime) > 0.05) {
+      state.lastVideoTime = video.currentTime || 0;
+      state.lastProgressAt = Date.now();
+      if (video.readyState >= 3) state.retries = 0;
+    } else if (state.started && !state.recovering && Date.now() - state.lastProgressAt > 7000) {
+      state.lastProgressAt = Date.now();
+      recoverVideo('stall');
+    }
+  }
+  window.HVBiliMV = {
+    init: function (options) {
+      ctx = options;
+      buildMenu();
+      buildOverlay();
+      ctx.app.addEventListener('click', function (e) {
+        var title = e.target.closest && e.target.closest('.cm-lyrics-heading,.cm-meta');
+        if (title && ctx.selected()) {
+          title.classList.add('cm-title-tapped');
+          setTimeout(function () { title.classList.remove('cm-title-tapped'); }, 220);
+          if (menuOpen()) hideMenu(); else showMenu(title);
+          return;
+        }
+        if (menuOpen() && !e.target.closest('.cm-title-menu,.cm-video-menu')) hideMenu();
+      });
+    },
+    back: function () {
+      if (videoMenuOpen()) { videoMenuEl.hidden = true; paintItem(); return true; }
+      if (menuOpen()) { hideMenu(); return true; }
+      if (state.active) {
+        var list = overlay && overlay.querySelector('.cm-bili-list');
+        if (list && !list.hidden) { list.hidden = true; showControls(true, true); return true; }
+        stopVideo(); return true;
+      }
+      return false;
+    },
+    preload: preload,
+    _enterVideo: enterVideo, _videoEnded: videoEnded, _skipVideo: skipVideo, _showControls: showControls,
+    _state: state, _md5: md5, _pickBest: pickBest, _parseDuration: parseDuration, _cleanTitle: cleanTitle, _scoreList: scoreList
+  };
+})();

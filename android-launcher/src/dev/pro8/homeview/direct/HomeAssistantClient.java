@@ -12,7 +12,7 @@ import java.util.*;
 
 /** HA OAuth + a small whitelisted REST surface. Tokens never leave app-private storage. */
 final class HomeAssistantClient {
-    static final String CLIENT="http://127.0.0.1:8806/frame/hv/", CALLBACK="http://127.0.0.1:8806/ha/callback";
+    static final String CLIENT="http://127.0.0.1:8807/frame/hv/", CALLBACK="http://127.0.0.1:8807/ha/callback";
     private final Context context;private final AtomicFile file;private JSONObject account=new JSONObject();private String nonce,verifier;private long pendingAt;private final Map<String,String> lastClimateModes=new HashMap<>();
     HomeAssistantClient(Context c){context=c.getApplicationContext();file=new AtomicFile(new File(c.getFilesDir(),"ha-account.json"));try(InputStream in=file.openRead()){account=new JSONObject(new String(NetEaseClient.read(in,128*1024),"UTF-8"));}catch(Exception ignored){}}
     String base(){String raw=context.getSharedPreferences("homeview_pro8",0).getString("ha_url",account.optString("base",HomeActivity.DEFAULT_HA)).trim();if(raw.isEmpty())return "";try{URL u=new URL(raw);if(!u.getProtocol().equals("http")&&!u.getProtocol().equals("https"))return "";return u.getProtocol()+"://"+u.getAuthority();}catch(Exception e){return "";}}

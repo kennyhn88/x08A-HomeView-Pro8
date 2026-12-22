@@ -2,7 +2,7 @@
 import json,re,time,uuid
 from pathlib import Path
 
-PACKAGE='io.github.wegooo_cell.homeview'
+PACKAGE='io.github.kenny.homeview'
 ENTRY='dev.pro8.homeview.direct.PowerKeyShell'
 LAYOUT=PACKAGE+'/dev.pro8.homeview.direct.PowerKeyboardLayouts/pro8_power'
 

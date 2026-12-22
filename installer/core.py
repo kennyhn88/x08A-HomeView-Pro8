@@ -128,9 +128,9 @@ def seed_wallpaper(device,apk_path):
  folder='/storage/emulated/0/Pictures/HomeView'
  existing=device.shell('find',folder,'-maxdepth','1','-type','f',check=False)
  if any(re.search(r'\.(jpe?g|png|webp)$',x,re.I) for x in existing.splitlines()):return
- with zipfile.ZipFile(apk_path) as z:content=z.read('assets/frame/hv/desktop/assets/wallpaper-blue.png')
+ with zipfile.ZipFile(apk_path) as z:content=z.read('assets/frame/hv/home/assets/dunes-light.webp')
  with tempfile.TemporaryDirectory(prefix='homeview-wallpaper-') as temp:
-  file=Path(temp)/'HomeView-default.png';file.write_bytes(content);device.shell('mkdir','-p',folder);device.call('push',str(file),folder+'/HomeView-default.png')
+  file=Path(temp)/'HomeView-default.webp';file.write_bytes(content);device.shell('mkdir','-p',folder);device.call('push',str(file),folder+'/HomeView-default.webp')
 def apply_configuration(device,item,config,log,timeout=180,media=None,wallpaper=None):
  name='setup-'+uuid.uuid4().hex+'.json';base='/storage/emulated/0/Android/data/'+item['package']+'/files/setup';result=base+'/'+name.replace('.json','.result.json')
  config=dict(config);staged=[]

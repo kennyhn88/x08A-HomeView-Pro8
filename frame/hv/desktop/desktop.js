@@ -10,8 +10,33 @@
     var icon=document.querySelector('.weather-condition img'),src=W.icon(w&&w.code,night?0:1);
     if(icon.getAttribute('src')!==src)icon.src=src;
   }
-  function clock(){if(!HV.canWork())return;weatherTheme();var t=HV.local();byId('status-time').textContent=HV.pad(t.h)+':'+HV.pad(t.mi);byId('weather-time').textContent=HV.pad(t.h)+':'+HV.pad(t.mi);byId('status-date').textContent=t.mo+'月'+t.d+'日 '+['星期日','星期一','星期二','星期三','星期四','星期五','星期六'][t.dow];HVPhotoWidget.tick();}
+  function clock(){if(!HV.canWork())return;weatherTheme();var t=HV.local();byId('status-time').textContent=HV.pad(t.h)+':'+HV.pad(t.mi);byId('weather-time').textContent=HV.pad(t.h)+':'+HV.pad(t.mi);byId('status-date').textContent=t.mo+'月'+t.d+'日 '+['星期日','星期一','星期二','星期三','星期四','星期五','星期六'][t.dow];var cws=document.querySelectorAll('.calendar-icon .cal-weekday'),cds=document.querySelectorAll('.calendar-icon .cal-day'),ci;for(ci=0;ci<cws.length;ci++)cws[ci].textContent=['周日','周一','周二','周三','周四','周五','周六'][t.dow];for(ci=0;ci<cds.length;ci++){cds[ci].textContent=t.d;cds[ci].setAttribute('textLength',t.d>9?'56':'30');}HVPhotoWidget.tick();}
   clock();setInterval(clock,15000);
+  /* Dynamic clock icon (like the dynamic calendar icon): hands point at real
+     local time. One tick per second, aligned to the second boundary; no rAF.
+     While HV.canWork() is false (host hidden / scene busy / document hidden)
+     the timer is not rescheduled at all, so nothing runs in the background;
+     hv-work-change / visibilitychange restart it with an immediate repaint.
+     Hands are selected by class, not id, so folder-mini / folder-child /
+     drag-ghost clones of .app-icon are repainted too and never duplicate ids. */
+  var clockIconTimer=0;
+  function paintClockIcon(){
+    var now=HV.now(),t=HV.local(now),s=t.s+now.getMilliseconds()/1000;
+    var angles=[['.clock-hand-hour',((t.h%12)+t.mi/60+s/3600)*30],['.clock-hand-minute',(t.mi+s/60)*6],['.clock-hand-second',s*6]];
+    for(var i=0;i<angles.length;i++){
+      var hands=document.querySelectorAll('.clock-icon '+angles[i][0]);
+      for(var j=0;j<hands.length;j++)hands[j].setAttribute('transform','rotate('+angles[i][1].toFixed(2)+' 128 128)');
+    }
+  }
+  function tickClockIcon(){
+    clearTimeout(clockIconTimer);clockIconTimer=0;
+    if(!HV.canWork())return;
+    paintClockIcon();
+    clockIconTimer=setTimeout(tickClockIcon,1020-(HV.now().getTime()%1000));
+  }
+  document.addEventListener('hv-work-change',tickClockIcon);
+  document.addEventListener('visibilitychange',tickClockIcon);
+  tickClockIcon();
   byId('clock-open').onclick=function(e){e.preventDefault();open('clock');};
   function open(path){if(window.HVDesktopHost)window.HVDesktopHost.open('/frame/hv/'+path+'/');else location.href='/frame/hv/'+path+'/';}
   byId('weather-open').onclick=function(){open('weather');};byId('photo-open').onclick=function(){open('photos');};
@@ -66,7 +91,7 @@
   byId('home-open').onclick=function(){open('home');};byId('home-open').onkeydown=function(e){if(e.target===this&&(e.key==='Enter'||e.key===' ')){e.preventDefault();open('home');}};
   ['light','climate'].forEach(function(kind){byId('widget-'+kind+'-toggle').onclick=function(e){e.stopPropagation();if(document.documentElement.classList.contains('layout-editing')||haControlBusy[kind])return;var device=HVHome.pinned(kind);if(!HVHome.available(device))return;haControlBusy[kind]=true;renderHA(HVHome.snapshot());HVHome.control(device,'toggle').then(function(s){haControlBusy[kind]=false;renderHA(s);},function(error){haControlBusy[kind]=false;renderHA(HVHome.snapshot());toast(error.message);});};});
   document.addEventListener('hv-work-change',function(){if(HV.canWork())loadHA();});document.addEventListener('hv-family-changing',function(){renderHA(HVHome.snapshot());});document.addEventListener('hv-family-updated',function(){loadHA(true);});window.addEventListener('storage',function(e){if(e.key==='homeview:ha-updated')HV.deferUI('desktop-ha-load',function(){loadHA(true);});});loadHA();setInterval(loadHA,15000);
-  function weather(d){lastWeather=d;byId('weather-open').setAttribute('aria-label','查看'+W.city(d)+'天气');weatherTheme();var w=d.weather,metrics=document.querySelectorAll('.weather-metrics b');document.querySelector('.weather-condition').lastChild.textContent=W.city(d)+' · '+W.condition(w&&w.code);document.querySelector('.weather-temp').textContent=W.value(w&&w.temp_f,'°');document.querySelector('.weather-range').textContent=w?'最高 '+W.value(w.hi_f,'°')+'　最低 '+W.value(w.lo_f,'°')+(d.stale?' · 可能过期':''):W.status(d);metrics[0].textContent=W.time(w&&w.sunset);metrics[1].textContent=W.wind(w);metrics[1].parentNode.querySelector('small').textContent=W.number(w&&w.wind_mph)===null&&w&&w.wind_level?'风力':'风速';metrics[2].textContent=W.value(w&&(w.humidity!=null?w.humidity:w.humidity_pct),'%');metrics[3].textContent=W.value(W.aqi(d));}
+  function weather(d){lastWeather=d;byId('weather-open').setAttribute('aria-label','查看'+W.city(d)+'天气');weatherTheme();var w=d.weather,metrics=document.querySelectorAll('.weather-metrics b');document.querySelector('.weather-condition').lastChild.textContent=W.city(d)+' · '+W.condition(w&&w.code);document.querySelector('.weather-temp').textContent=W.value(w&&w.temp_f,'°');var day0=w&&w.days&&w.days[0];document.querySelector('.weather-range').textContent=w?'最高 '+W.value(W.number(w.hi_f)===null&&day0?day0.hi_f:w.hi_f,'°')+'　最低 '+W.value(W.number(w.lo_f)===null&&day0?day0.lo_f:w.lo_f,'°')+(d.stale?' · 可能过期':''):W.status(d);metrics[0].textContent=W.time(w&&w.sunset);metrics[1].textContent=W.wind(w);metrics[1].parentNode.querySelector('small').textContent=W.number(w&&w.wind_mph)===null&&w&&w.wind_level?'风力':'风速';metrics[2].textContent=W.value(w&&(w.humidity!=null?w.humidity:w.humidity_pct),'%');metrics[3].textContent=W.value(W.aqi(d));}
   var weatherTimer=0;function loadWeather(){clearTimeout(weatherTimer);var epoch=HV.weatherEpoch;HVJson('/api/frame').then(function(d){if(epoch===HV.weatherEpoch)HV.deferUI('desktop-weather',function(){weather(d);});if(d.loading)weatherTimer=setTimeout(function(){if(HV.canWork()&&primaryPage())loadWeather();},1500);},function(){});}
   document.addEventListener('hv-weather-location-change',function(e){HV.deferUI('desktop-weather',function(){weather({city:e.detail&&e.detail.name,location:e.detail,weather:null,aqi:null,loading:true,requires_location:!e.detail});});mediaLoadedAt=0;if(HV.canWork()&&primaryPage())loadWeather();});
   function load(){

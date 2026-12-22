@@ -133,7 +133,8 @@
     ['today','今天','大日期、天气与日程',1],
     ['up','接下来','未来两周日程',1],
     ['analog','指针','时钟与日期、天气',1],['numerals','数字','醒目的数字时钟',1],
-    ['island','动森锁屏','海边、烟火与水族馆',1],['collage','封面拼贴','专辑封面墙、居中时间与日期',1],['sand','砂金','细砂凹刻与连续扫秒',1],['minimal','极简','柔和的时钟',1],['month','月份','月历与日期',1]];
+    ['island','动森锁屏','海边、烟火与水族馆',1],['collage','封面拼贴','专辑封面墙、居中时间与日期',1],['sand','砂金','细砂凹刻与连续扫秒',1],['minimal','极简','柔和的时钟',1],['month','月份','月历与日期',1],['fade','Fade','数字随秒针淡入淡出',1],
+    ['portraits','照片','大玻璃时间与照片',1],['modular','模块','日期、指针与正在播放',1],['flow','Flow','水珠玻璃数字',1],['hpweather','天气','天空与大温度',1]];
   HV.facesOn=function(){var on={};HV.FACES.forEach(function(f){on[f[0]]=!!f[3];});
     try{var v=JSON.parse(localStorage.getItem('hv-faces')||'null');if(v)for(var k in v)if(k in on)on[k]=!!v[k];
       /* The old picker saved all seven default flags together. Upgrade only that unchanged default set. */

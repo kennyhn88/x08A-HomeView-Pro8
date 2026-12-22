@@ -1,10 +1,10 @@
 {
-  "file": "frame/hv/desktop/assets/wallpaper-blue.png",
-  "source": "Maintainer-selected quiet dunes scene currently displayed on the Pro8",
-  "selection_date": "2026-11-22",
-  "sha256": "0f9bc4561ee98e65a0f4f55ab3fd8a3ae3fc8844e1595e270b68a38df403571a",
-  "width": 1280,
-  "height": 800,
-  "wallpaper_count": 1,
-  "derivative": "frame/hv/home/assets/blue-soft.webp is a texture of the same default wallpaper"
+  "file": "frame/hv/home/assets/dunes-light.webp",
+  "source": "Kenny-selected dunes light wallpaper (沙丘 · 浅色), default since 2026-12-21",
+  "selection_date": "2026-12-21",
+  "sha256": "5ceaa62ea57116f3d3f8123df2a0769a0fe956acc3f32942e12f1eb08d1f4766",
+  "width": 2000,
+  "height": 1200,
+  "wallpaper_count": 2,
+  "derivative": "frame/hv/home/assets/dunes-light-soft.webp is a blurred texture of the default wallpaper; dunes-dark.webp is the second built-in option"
 }

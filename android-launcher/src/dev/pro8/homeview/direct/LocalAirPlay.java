@@ -14,7 +14,7 @@ import java.util.concurrent.*;
 
 /** On-demand local AirPlay audio. No Xiaomi account, Mac service or exported control API. GPL-3.0 adapter. */
 public final class LocalAirPlay {
-    static final String NAME="HomeView Pro8";
+    static final String NAME="HomeView";
     private final Context context;private final AudioManager audio;private final NsdManager nsd;
     private final AirPlayRemote remote;private volatile boolean remotePaused;
     private final ExecutorService worker=Executors.newSingleThreadExecutor();

@@ -12,11 +12,11 @@
 .vv-header{position:absolute;z-index:4;top:0;right:0;left:0;height:9.4vh}
 .vv-status{position:absolute;left:1.1vw;right:1.1vw;top:.7vh;display:flex;align-items:center;justify-content:space-between;font-size:1.35vh;font-weight:600;line-height:1.4}
 .vv-status img{width:15px;height:14px;filter:brightness(0)}
-.vinyl-skin .vv-root .vv-circle{width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.24);box-shadow:0 1px 2px #55554a12;display:flex;align-items:center;justify-content:center;font-size:29px;font-weight:400}
-.vv-circle img{width:20px;height:20px;filter:brightness(0)}
-.vv-wave,.vv-search{position:absolute;top:3.2vh}.vv-wave{left:1.0vw}.vv-search{right:1.0vw}
-.vv-tabs{position:absolute;left:50%;top:3.3vh;transform:translateX(-50%);display:flex;align-items:center;background:rgba(172,172,156,.10);border-radius:22px;height:35px;padding:2px}
-.vinyl-skin .vv-root .vv-tabs button{height:33px;padding:0 15px;font-size:13px;white-space:nowrap;border-radius:18px}
+.vinyl-skin .vv-root .vv-circle{width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.24);box-shadow:0 1px 2px #55554a12;display:flex;align-items:center;justify-content:center;font-size:29px;font-weight:400}
+.vv-circle img{width:26px;height:26px;filter:brightness(0)}
+.vv-wave,.vv-search{position:absolute;top:2.7vh}.vv-wave{left:1.0vw}.vv-search{right:1.0vw}
+.vv-tabs{position:absolute;left:50%;top:2.8vh;transform:translateX(-50%);display:flex;align-items:center;background:rgba(172,172,156,.10);border-radius:28px;height:45px;padding:2px}
+.vinyl-skin .vv-root .vv-tabs button{height:43px;padding:0 20px;font-size:17px;white-space:nowrap;border-radius:23px}
 .vinyl-skin .vv-root .vv-tabs button[aria-selected=true]{background:#ffffffd9;box-shadow:0 2px 6px #3938290b}
 /* No opacity/filter/overflow on the record itself: these flatten 3D planes on
    WebView72. Only the shelf clips, each visible surface owns its own shading. */
@@ -34,14 +34,14 @@
 .vv-ink-light .vv-spine span,.vv-ink-light .vv-cut span{text-shadow:0 1px 2px #0009}
 .vv-top-edge{position:absolute;left:0;top:0;width:100%;height:14px;transform-origin:50% 0;transform:translateZ(-7px) rotateX(90deg);background:#d7d0bb;backface-visibility:hidden}
 .vv-empty{position:absolute;top:38%;left:10%;right:10%;text-align:center;color:#77796e}.vv-empty p{font-size:24px}.vinyl-skin .vv-root .vv-empty button{font-size:17px;padding:12px 22px;border-radius:24px;background:#ffffff91}
-.vinyl-skin .vv-root .vv-mini{position:absolute;z-index:6;left:50%;bottom:2.6vh;transform:translateX(-50%);width:410px;height:44px;box-sizing:border-box;padding:4px 9px;display:flex;align-items:center;gap:7px;border-radius:25px;border:1px solid #fff9;background:linear-gradient(155deg,#ffffff4d,#f0eee42b);box-shadow:inset 0 1px 0 #fff7,0 1px 5px #3f3a2b08}
-.vinyl-skin .vv-root .vv-mini button{height:34px;display:flex;align-items:center;justify-content:center;border-radius:50%}
-.vv-mini img{display:block;width:20px;height:20px;filter:brightness(0);pointer-events:none}
-.vv-mini-wave{width:31px;flex:0 0 31px}
-.vinyl-skin .vv-root .vv-mini-info{min-width:0;flex:1;border-radius:4px;justify-content:flex-start;gap:9px;text-align:left}
-.vv-mini .vv-mini-info>img{width:27px;height:27px;border-radius:50%;filter:none;object-fit:cover}
-.vv-mini-info span{min-width:0;flex:1}.vv-mini-info b,.vv-mini-info small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;line-height:1.25;font-weight:400;color:#55584d}.vv-mini-info small{font-size:11px;color:#7d8074}
-.vv-mini-toggle,.vv-mini-list{width:29px;flex:0 0 29px}.vv-mini-toggle:disabled{opacity:.4}.vv-mini-toggle img{width:17px;height:17px}
+.vinyl-skin .vv-root .vv-mini{position:absolute;z-index:6;left:50%;bottom:2.6vh;transform:translateX(-50%);width:525px;height:56px;box-sizing:border-box;padding:5px 12px;display:flex;align-items:center;gap:9px;border-radius:32px;border:1px solid #fff9;background:linear-gradient(155deg,#ffffff4d,#f0eee42b);box-shadow:inset 0 1px 0 #fff7,0 1px 5px #3f3a2b08}
+.vinyl-skin .vv-root .vv-mini button{height:44px;display:flex;align-items:center;justify-content:center;border-radius:50%}
+.vv-mini img{display:block;width:26px;height:26px;filter:brightness(0);pointer-events:none}
+.vv-mini-wave{width:40px;flex:0 0 40px}
+.vinyl-skin .vv-root .vv-mini-info{min-width:0;flex:1;border-radius:4px;justify-content:flex-start;gap:11px;text-align:left}
+.vv-mini .vv-mini-info>img{width:35px;height:35px;border-radius:50%;filter:none;object-fit:cover}
+.vv-mini-info span{min-width:0;flex:1}.vv-mini-info b,.vv-mini-info small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:16px;line-height:1.25;font-weight:500;color:#55584d}.vv-mini-info small{font-size:14px;color:#7d8074}
+.vv-mini-toggle,.vv-mini-list{width:38px;flex:0 0 38px}.vv-mini-toggle:disabled{opacity:.4}.vv-mini-toggle img{width:22px;height:22px}
 .vv-book{position:absolute;top:0;right:0;bottom:0;left:0;z-index:5;background:#637968;color:#f4f2e7;--vv-book-icon:brightness(0) invert(1)}
 .vv-book>header{position:absolute;top:3.2vh;left:1vw;right:1vw;height:36px;display:flex;align-items:center;justify-content:space-between}
 .vv-book .vv-circle img{filter:var(--vv-book-icon)}
@@ -113,5 +113,5 @@
 .vv-opening .vv-record.is-opening .vv-back,.vv-opening .vv-record.is-opening .vv-top-edge{visibility:hidden}
 .vv-opening .vv-record.is-opening .vv-front{opacity:1;transition:none}
 
-.vinyl-skin .vv-root .vv-sync{position:absolute;top:3.2vh;right:calc(2vw + 36px);min-width:78px;height:36px;padding:0 11px;border-radius:22px;background:#ffffff82;border:1px solid #fff8;font-size:13px;white-space:nowrap}
+.vinyl-skin .vv-root .vv-sync{position:absolute;top:2.7vh;right:calc(2vw + 46px);min-width:100px;height:46px;padding:0 14px;border-radius:28px;background:#ffffff82;border:1px solid #fff8;font-size:17px;white-space:nowrap}
 .vinyl-skin .vv-root .vv-sync:disabled{opacity:.55}

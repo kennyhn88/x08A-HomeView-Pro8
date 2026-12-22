@@ -2,7 +2,7 @@
 html,body{width:1280px;height:800px;background:#000!important;color:#fff;touch-action:none}
 body{font-family:var(--sf);letter-spacing:0}
 #desktop-canvas{position:absolute;left:0;top:0;width:1280px;height:800px;overflow:hidden}
-.desktop-wall{position:absolute;inset:0;background:#244e7e url('/frame/hv/desktop/assets/wallpaper-blue.png') center/cover no-repeat}
+.desktop-wall{position:absolute;inset:0;background:#244e7e url('/frame/hv/home/assets/dunes-light.webp') center/cover no-repeat}
 .desktop-wall:after{content:"";position:absolute;inset:0;background:rgba(4,28,61,.12)}
 .desktop-status{position:absolute;left:40px;right:40px;top:22px;display:flex;align-items:center;justify-content:space-between;color:#fff;font-size:16px;font-weight:500;text-shadow:0 1px 5px rgba(0,0,0,.2)}
 .desktop-status>div{display:flex;align-items:center;gap:18px}.desktop-status time{font-weight:600}.status-right{gap:9px!important}.status-right span{margin-right:8px;font-size:15px}.status-right img{width:20px;height:20px;filter:invert(1)}.status-right .battery{width:28px;height:24px}
@@ -106,7 +106,7 @@ html.legacy-webview .app>span:last-child{margin-top:8px}
 .layout-editing .layout-item{transition:left .16s var(--ease),top .16s var(--ease)}
 .layout-editing .layout-item.is-dragging{transition:none}
 /* One persistent frame per role; no live blur or scale animation. */
-.native-app-frame{position:absolute;left:0;top:0;width:1280px;height:800px;border:0;z-index:100;background:#151619;opacity:0;visibility:hidden;pointer-events:none}
+.native-app-frame{position:absolute;left:0;top:0;width:1280px;height:800px;border:0;z-index:100;background:#000;opacity:0;visibility:hidden;pointer-events:none}
 .native-app-frame.active{opacity:1;visibility:visible;pointer-events:auto}
 .native-app-open .desktop-content,.native-app-open .clock-face-picker{pointer-events:none}
 
@@ -183,3 +183,34 @@ html[data-wallpaper-tone="light"] .folder-sheet.ha-frost:after{background:rgba(2
 .native-app-frame.is-navigating{visibility:hidden!important;pointer-events:none!important}
 
 .native-app-loading-cover{position:absolute;left:0;top:0;width:1280px;height:800px;background:#000;z-index:99;pointer-events:none}.native-app-loading-cover[hidden]{display:none}
+
+/* Dynamic iOS calendar icon on official artwork base (public-calendar-base.png,
+   Kenny-supplied mzstatic Calendar icon with Tue/1 removed; 512 canvas/inset 32
+   like other official icons). Box is the standard 96x96 app-icon (visual 84);
+   earlier 84px box was overridden to 96 by dock.css while fonts stayed 84-scaled,
+   making it look stretched. Text metrics from official 400px artwork:
+   weekday glyph y61-117 red #fc3a3f semibold, digit glyph y157-331 black,
+   stroke ~21px (semibold, not ultraLight). Scaled to 84px visual + 6px inset. */
+/* v192: weekday/day are SVG text in the 96x96 viewBox (like the clock hands),
+   not HTML text. On Kenny's phone the HTML <b>50px</b> was inflated ~1.5x by
+   WebView text scaling (textZoom/fontScale) while the 96px box stayed fixed,
+   so "21" overflowed the icon bottom over the label. SVG user units scale
+   with the box at any zoom/density, textLength pins glyph width, and the
+   clip rect guarantees nothing can paint outside the white rounded square.
+   Bare .calendar-icon selector so folder-child clones keep the face. */
+.calendar-icon{position:relative;width:96px;height:96px;margin:0;flex:0 0 96px;text-shadow:none;overflow:hidden}
+.calendar-icon .calendar-face{display:block;width:100%;height:100%}
+.calendar-icon .cal-weekday{fill:#fc3a3f;font-size:13px;font-weight:600;font-family:var(--sf)}
+.calendar-icon .cal-day{fill:#050505;font-size:50px;font-weight:600;font-family:var(--sf);font-variant-numeric:tabular-nums}
+/* Dynamic iOS clock icon: dial/numerals are public-clock-base.svg (the old static
+   public-clock.svg with its baked-in ~10:08 hands removed, same 256 canvas/inset 16,
+   so the 96x96 box shows the same 84px visual as other icons); hour/minute/second
+   hands are an inline SVG overlay in the same 256 coordinate space, rotated by
+   desktop.js. No ids, so folder-mini/folder-child/drag clones stay valid and the
+   updater (querySelectorAll by class) covers every clone. background-size 100%
+   lets the 18px folder-mini and 88px folder-child sizes scale without cropping.
+   Selector is bare .clock-icon (not .app .clock-icon): folder-child clones live
+   outside .app and would otherwise lose the dial background, leaving bare hands. */
+.clock-icon{position:relative;width:96px;height:96px;margin:0;flex:0 0 96px;background:url("/frame/hv/desktop/assets/public-clock-base.svg?v=191") center/100% 100% no-repeat;text-shadow:none}
+.clock-icon .clock-hands{display:block;width:100%;height:100%}
+.folder-mini.clock-icon{background-size:100% 100%}

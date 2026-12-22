@@ -77,7 +77,7 @@ function build(){var d=document.createElement('div');d.className='slide f-collag
  function sync(){var t=HV.local(),minute=t.y+'-'+t.mo+'-'+t.d+'-'+t.h+'-'+t.mi;
   if(minute!==lastMinute){lastMinute=minute;d.querySelector('time').textContent=HV.pad(t.h)+':'+HV.pad(t.mi);d.querySelector('.cc-date').textContent=t.mo+'月'+t.d+'日 '+DAYS[t.dow];}
   var a=covers(),key=JSON.stringify(a);if(key===lastArt){syncMotion();return;}lastArt=key;if(owner===d)stop();d._collage.arts=a;
-  var html='',fallback='/frame/hv/desktop/assets/public-music.svg';for(var i=0;i<28;i++)html+='<div class="cc-tile"><div class="cc-turn"><img src="'+HV.esc(a.length?proxy(a[i%a.length]):fallback)+'" alt="" decoding="async" draggable="false"></div></div>';
+  var html='',fallback='/frame/hv/desktop/assets/public-music.png?v=189';for(var i=0;i<28;i++)html+='<div class="cc-tile"><div class="cc-turn"><img src="'+HV.esc(a.length?proxy(a[i%a.length]):fallback)+'" alt="" decoding="async" draggable="false"></div></div>';
   grid.innerHTML=html;d.querySelector('.cc-empty').hidden=!!a.length;d.classList.toggle('cc-no-art',!a.length);
   var images=grid.querySelectorAll('img'),remaining=images.length;
   function loaded(){if(!--remaining&&lastArt===key&&current()===d)savePreview(d);}

@@ -344,6 +344,11 @@ html.look-glass .photo .ctime{font-weight:500}
 .f-min{background:radial-gradient(120% 90% at 30% 20%,#f2d9d9 0%,#e3bcc0 60%,#d5a7ad 100%);display:flex;align-items:center;justify-content:center}
 .f-min .mn{height:736px;width:736px}
 
+/* ---------- Fade (simple-pc.com PDF) ---------- */
+.f-fade{background:#fdfdfd;display:flex;align-items:center;justify-content:center}
+.f-fade .fd{height:664px;width:664px}
+.f-fade .fn{will-change:opacity}
+
 /* Now Playing (HomeView): full-bleed art, title bottom-left */
 .f-np2{background:#000}
 .f-np2 .art{position:absolute;top:0;right:0;bottom:0;left:0;inset:0;background:#1c1c1e center/cover no-repeat}

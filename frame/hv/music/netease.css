@@ -8,9 +8,10 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden}
 .cm-shade{position:absolute;top:0;right:0;bottom:0;left:0;background:linear-gradient(180deg,rgba(3,4,7,.43),rgba(7,8,12,.28) 42%,rgba(4,5,8,.66) 70%,rgba(2,3,5,.86));pointer-events:none}
 
 /* The toolbar ends at 8.8vh; content starts at 14vh. */
-.cm-top{position:absolute;z-index:4;top:2.3vh;left:1.6vw;right:1.6vw;height:6.5vh;display:flex;align-items:center;opacity:1;visibility:visible;transition:opacity .35s var(--ease),transform .5s var(--ease),visibility 0s,filter .25s var(--ease)}
-.cm-top a{height:6.5vh;min-width:7.5vw;padding:0 1.8vw;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:0;background:transparent;color:#fff;font-size:2.4vh;font-weight:700;text-decoration:none;white-space:nowrap;box-shadow:none;transition:opacity .18s var(--ease)}
-.cm-top a:active{opacity:.7}
+.cm-top{position:absolute;z-index:6;pointer-events:auto;top:2.3vh;left:1.6vw;right:1.6vw;height:6.5vh;display:flex;align-items:center;opacity:1;visibility:visible;transition:opacity .35s var(--ease),transform .5s var(--ease),visibility 0s,filter .25s var(--ease)}
+.cm-top a,.cm-top>button{height:6.5vh;min-width:7.5vw;padding:0 1.8vw;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:0;background:transparent;color:#fff;font-size:2.4vh;font-weight:700;text-decoration:none;white-space:nowrap;box-shadow:none;transition:opacity .18s var(--ease)}
+.cm-top a:active,.cm-top>button:active{opacity:.7}
+.cm-top>button.cm-back-circle{width:46px;height:46px;min-width:46px;padding:0;border-radius:50%;background:rgba(255,255,255,.24);box-shadow:0 1px 2px rgba(85,85,74,.07);font-size:29px;font-weight:400;line-height:1}
 .cm-mode{position:absolute;left:50%;top:0;transform:translateX(-50%);height:6.5vh;padding:.4vh;display:flex;border:0;border-radius:99px;background:rgba(0,0,0,.38);box-shadow:none}
 .cm-mode button{height:5.7vh;min-width:10.5vw;padding:0 1.4vw;border:0;border-radius:99px;background:transparent;color:rgba(255,255,255,.78);font-size:2.4vh;font-weight:600;white-space:nowrap}
 .cm-mode button.on{background:#fff;color:#1d1d1f;box-shadow:none}
@@ -26,7 +27,7 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden}
 .cm-art-clip{position:absolute;left:0;top:-5vh;width:100%;height:70vh;overflow:hidden}
 .cm-art-stage{position:absolute;left:0;top:0;width:100%;height:100%;transform-style:flat;touch-action:none;user-select:none;-webkit-user-select:none;transition:left .52s var(--ease),width .52s var(--ease),transform .55s var(--ease)}
 .cm-art-card{position:absolute;left:50%;top:50%;width:48vh;height:48vh;overflow:hidden;display:flex;align-items:center;justify-content:center;border-radius:1.7vh;background:rgba(15,15,18,.7);box-shadow:0 2vh 5vh rgba(0,0,0,.44);transform-origin:center;transition:transform .42s var(--ease),opacity .35s var(--ease);pointer-events:none}
-.cm-art-card img{width:100%;height:100%;object-fit:cover;display:block}
+.cm-art-card img,.cm-art-card video{width:100%;height:100%;object-fit:cover;display:block}
 .cm-art-card{transform:translate3d(-50%,-50%,0);backface-visibility:hidden;-webkit-backface-visibility:hidden}
 .cm-art-card svg{width:12vh;height:12vh;color:rgba(255,255,255,.76)}
 .cm-meta{position:absolute;left:12vw;right:12vw;top:56.5vh;min-width:0;text-align:center;transition:opacity .28s var(--ease),top .55s var(--ease)}
@@ -188,7 +189,7 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden}
 .cm-art-card.cm-switch-fade,.pro8-lite .cm-art-card.cm-switch-fade{transition:opacity .24s var(--ease)}
 .pro8-lite .is-dragging .cm-art-card,.pro8-lite .show-lyrics .cm-art-card{-webkit-box-reflect:none}
 .pro8-lite .cm-player:after{box-shadow:none;background:linear-gradient(90deg,rgba(0,0,0,.6),transparent 10%,transparent 90%,rgba(0,0,0,.6)),linear-gradient(180deg,rgba(0,0,0,.1),transparent 25%,transparent 75%,rgba(0,0,0,.3))}
-.pro8-lite .cm-lyric-line{filter:none;transition:color .2s var(--ease),opacity .2s var(--ease)}
+
 .pro8-lite #cm-lyrics-text{-webkit-mask-image:none;mask-image:none;transition:none}
 .pro8-lite .cm-lyrics-inline{transition:opacity .25s var(--ease),transform .32s var(--ease)}
 .pro8-lite .cm-meta{transition:opacity .2s var(--ease),transform .32s var(--ease)}
@@ -264,3 +265,393 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden}
 
 /* Comments use an independent library-style window, leaving the lyrics surface intact. */
 .cm-comments-overlay{position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:210}.cm-comments-overlay[hidden]{display:none!important}.cm-comments-overlay>.cm-panel-shade{z-index:0;background:rgba(0,0,0,.48)}.cm-comments-overlay .cm-comments-dialog{width:54vw;height:84vh;z-index:1;background:rgba(30,34,39,.98);border-radius:3.6vh;transition:none}.cm-comments-dialog .cm-library-head{padding:19px 24px 8px}.cm-comments-dialog .cm-library-head h2{font-size:30px;line-height:42px}.cloud-music .cm-comments-dialog .cm-library-head button{width:46px;height:46px;border:0;background:rgba(255,255,255,.08);border-radius:50%;box-shadow:none;font-size:30px;color:rgba(255,255,255,.7)}.cm-comments-song{display:flex;align-items:center;gap:15px;padding:0 26px 17px;margin-bottom:2px;border-bottom:1px solid rgba(255,255,255,.07);flex:none}.cm-comments-song>div{min-width:0;flex:1}.cm-comments-song b{display:block;max-width:100%;font-size:16px;line-height:25px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500;color:rgba(255,255,255,.84)}.cm-comments-song small{display:block;font-size:13px;line-height:21px;color:rgba(255,255,255,.4)}.cm-comments-total{flex:none;font-size:13px;color:rgba(255,255,255,.4)}.cm-comments-dialog .cm-detail-comments{height:auto;flex:1;min-height:0;padding:10px 22px 20px}.cm-comments-dialog .cm-comment{background:rgba(255,255,255,.035)}.comments-open>.hv-scene-content{pointer-events:none}
+
+/* LX fallback toggle + source tools */
+.cm-lx-toggle{height:5vh;margin-left:1vw;padding:0 1.4vw;border-radius:99px;border:1px solid rgba(255,255,255,.28);background:rgba(0,0,0,.32);color:rgba(255,255,255,.72);font-size:2.1vh;font-weight:600;white-space:nowrap;cursor:pointer}
+.cm-lx-toggle.on{color:#fff;border-color:rgba(255,255,255,.65);background:rgba(255,255,255,.18)}
+.cm-lx-tools{display:flex;align-items:center;gap:.8vw;margin-right:1vw;color:rgba(255,255,255,.78);font-size:2vh;white-space:nowrap}
+.cm-lx-tools button{height:4.6vh;padding:0 1.2vw;border-radius:99px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.12);color:#fff;font-size:2vh;font-weight:600;cursor:pointer}
+
+/* MeiloX default player: fluid cover-gradient background + karaoke lyrics (v206) */
+.cm-fluid{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;transform:scale(1.15)}
+.cm-backdrop{opacity:0!important}
+.cm-shade{background:linear-gradient(180deg,rgba(0,0,0,.05),rgba(0,0,0,.04) 40%,rgba(0,0,0,.32) 78%,rgba(0,0,0,.58))}
+.show-lyrics .cm-shade{background:linear-gradient(90deg,rgba(0,0,0,.28),rgba(0,0,0,.08) 50%,rgba(0,0,0,.18)),linear-gradient(180deg,rgba(0,0,0,.1),rgba(0,0,0,.5))}
+.cm-lyric-line{font-size:4.1vh;font-weight:700;line-height:1.2;color:rgba(255,255,255,.4);transform-origin:left bottom;transition:color .35s cubic-bezier(.33,0,.2,.1),filter .35s cubic-bezier(.33,0,.2,.1);will-change:transform}
+.cm-lyric-line.dim-1{filter:blur(1.6px)}
+.cm-lyric-line.dim-2{filter:blur(3.2px)}
+.cm-lyric-line.dim-3{filter:blur(4.8px)}
+.cm-lyric-line.dim-4{filter:blur(6.4px)}
+.cm-lyric-line.active{color:#fff;filter:none}
+.lyric-scrubbing .cm-lyric-line{filter:none;color:rgba(255,255,255,.72)}
+.lyric-scrubbing .cm-lyric-line.active{color:#fff}
+.cm-word{display:inline-block;white-space:pre;color:transparent;-webkit-background-clip:text;background-clip:text;background-image:linear-gradient(90deg,#fff 0%,rgba(255,255,255,.2) 0%)}
+/* v220: no glow on the singing glyph — text-shadow showed through the
+   transparent glyph and brightened unsung neighbours */
+.cm-word.singing{text-shadow:none}
+.cm-word.sung{}
+.controls-hidden .cm-lyric-line{font-size:4.6vh}
+.pro8-lite .cm-fluid{transform:scale(1.1)}
+@media(max-width:850px){.cm-lyric-line{font-size:3.6vh}}
+
+/* Apple artwork debug panel (v211) */
+.cm-debug{position:absolute;z-index:90;top:8vh;right:2vw;width:52vw;max-height:82vh;display:flex;flex-direction:column;background:rgba(10,10,14,.92);border:1px solid rgba(255,255,255,.25);border-radius:1.6vh;color:#fff;padding:1.6vh 1.4vw}
+.cm-debug[hidden]{display:none}
+.cm-debug-head{display:flex;align-items:center;gap:.8vw;margin-bottom:1vh}
+.cm-debug-head b{flex:1;font-size:2.2vh}
+.cm-debug-head button{height:4.2vh;padding:0 1vw;border-radius:99px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;font-size:1.9vh;cursor:pointer}
+.cm-debug-body{margin:0;overflow:auto;font-size:1.55vh;line-height:1.45;white-space:pre-wrap;word-break:break-all;-webkit-user-select:text;user-select:text}
+/* MeiloX lyric density: sung words settle back, only singing lifts */
+.cm-word.sung{transform:none}
+.cm-lyric-line{height:7vh}
+.controls-hidden .cm-lyric-line{height:8.4vh}
+/* MeiloX 默认 skin scale (reference screenshot): very large bold lines */
+.cm-lyric-line{font-size:6.2vh;height:9vh;line-height:1.18;letter-spacing:.01em}
+.cm-lyric-line.dim-1{color:rgba(255,255,255,.68);filter:blur(2px)}
+.cm-lyric-line.dim-2{color:rgba(255,255,255,.42);filter:blur(4.5px)}
+.cm-lyric-line.dim-3{color:rgba(255,255,255,.3);filter:blur(7px)}
+.cm-lyric-line.dim-4{color:rgba(255,255,255,.22);filter:blur(9px)}
+.cm-lyric-line.active{color:#fff;filter:none}
+.controls-hidden .cm-lyric-line{font-size:7vh;height:10.4vh}
+@media(max-width:850px){.cm-lyric-line{font-size:5.4vh}}
+/* MeiloX focus transition: blur/brightness 120ms cubic-bezier(.33,0,.2,.1) */
+.cm-lyric-line{transition:color .12s cubic-bezier(.33,0,.2,.1),filter .12s cubic-bezier(.33,0,.2,.1)}
+/* v212 lyric scale/transition closer to MeiloX 默认 screenshot */
+.cm-lyric-line{font-size:6.8vh;height:9.8vh;transition:color .35s cubic-bezier(.33,0,.2,.1),filter .35s cubic-bezier(.33,0,.2,.1)}
+.controls-hidden .cm-lyric-line{font-size:7.6vh;height:11vh}
+.cm-lyric-line.dim-1{color:rgba(255,255,255,.72);filter:blur(2.5px)}
+.cm-lyric-line.dim-2{color:rgba(255,255,255,.45);filter:blur(5px)}
+.cm-lyric-line.dim-3{color:rgba(255,255,255,.32);filter:blur(8px)}
+
+/* v213 exact MeiloX default lyrics: fix specificity inversion (old .active 4.1vh beat later base 6.8vh) */
+.cm-lyric-line{font-size:5.4vh!important;height:9.2vh;font-weight:700;color:rgba(255,255,255,.4);transition:color .12s cubic-bezier(.33,0,.2,.1),filter .12s cubic-bezier(.33,0,.2,.1)}
+.cm-lyric-line.active{font-size:6.4vh!important;color:#fff;filter:none}
+.cm-lyric-line.dim-1{color:rgba(255,255,255,.4);filter:blur(1.6px)}
+.cm-lyric-line.dim-2{color:rgba(255,255,255,.4);filter:blur(3.2px)}
+.cm-lyric-line.dim-3{color:rgba(255,255,255,.4);filter:blur(4.8px)}
+.cm-lyric-line.dim-4{color:rgba(255,255,255,.4);filter:blur(6.4px)}
+.controls-hidden .cm-lyric-line{font-size:6vh!important;height:10.6vh}
+.controls-hidden .cm-lyric-line.active{font-size:7.1vh!important}
+.lyric-scrubbing .cm-lyric-line{filter:none;color:rgba(255,255,255,.72)}
+.lyric-scrubbing .cm-lyric-line.active{color:#fff}
+/* v213 motion cover: static artwork under video, video fades in only when advancing */
+.cm-art-card .cm-art-poster{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover}
+.cm-art-card video.cm-art-video{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .45s ease;background:transparent}
+.cm-art-card video.cm-art-video.advancing{opacity:1}
+/* v214 lyrics: uniform font size all lines (MeiloX), fixed slot, no overlap/reflow */
+.cm-lyric-line,.cm-lyric-line.active{font-size:5.8vh!important;height:9.2vh;line-height:1.15;overflow:hidden}
+.controls-hidden .cm-lyric-line,.controls-hidden .cm-lyric-line.active{font-size:6.4vh!important;height:10.6vh}
+.cm-lyric-line.active{color:#fff;filter:none}
+
+/* v215 canvas-rendered motion cover */
+.cm-art-card video.cm-art-video{opacity:0!important;pointer-events:none}
+.cm-art-card .cm-art-canvas{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .45s ease;border-radius:1.7vh}
+.cm-art-card .cm-art-canvas.advancing{opacity:1}
+.cm-art-card .cm-art-poster{z-index:1}.cm-art-card .cm-art-canvas{z-index:2}
+/* v217 long lyrics wrap fully (MeiloX: softWrap, row height adapts) */
+.cm-lyric-line{display:block;height:auto!important;overflow:visible;-webkit-line-clamp:unset;overflow-wrap:anywhere}
+
+/* Inline NetEase QR login above 你的音乐 when signed out with no track. */
+.cm-inline-qr{position:absolute;z-index:5;left:50%;top:2vh;transform:translateX(-50%);text-align:center}
+.cm-inline-qr-card{width:36vh;height:36vh;margin:0 auto;padding:1.6vh;box-sizing:border-box;border-radius:2.4vh;background:#fff;box-shadow:0 2vh 6vh rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center}
+.cm-inline-qr-card img{width:100%;height:100%;display:block}
+.cm-inline-qr-card img[hidden],.cm-inline-qr-wait[hidden]{display:none}
+.cm-inline-qr-wait{font-size:2.2vh;color:#78828a}
+.cm-inline-qr-msg{margin:1.6vh 0 0;font-size:2.1vh;color:rgba(255,255,255,.78);text-shadow:0 .2vh 1vh rgba(0,0,0,.5)}
+.show-lyrics .cm-inline-qr{display:none}
+
+/* v222 sub-lyrics: translation / Cantonese pinyin under each line */
+.cm-lyric-sub{font-size:3.4vh;line-height:1.3;font-weight:500;color:rgba(255,255,255,.55);margin-top:.5vh;letter-spacing:.02em}
+.cm-lyric-line.active .cm-lyric-sub{color:rgba(255,255,255,.78)}
+.controls-hidden .cm-lyric-sub{font-size:3.8vh}
+.cm-lyric-sub-toggle{position:absolute;right:0;top:0;background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:999px;padding:.6vh 1.6vh;font-size:2.2vh;cursor:pointer;white-space:nowrap}
+.cm-lyrics-heading{position:relative;padding-right:19vh}
+
+/* v224 backing vocal (MeiloX accompaniment): smaller, dimmer, own sweep */
+.cm-lyric-bg{margin-top:.6vh}
+.cm-lyric-bg-main{font-size:3.9vh;line-height:1.18;font-weight:600;color:rgba(255,255,255,.62)}
+.cm-lyric-line.active .cm-lyric-bg-main{color:rgba(255,255,255,.85)}
+.controls-hidden .cm-lyric-bg-main{font-size:4.3vh}
+.cm-lyric-bg-sub{font-size:3vh}
+.controls-hidden .cm-lyric-bg-sub{font-size:3.3vh}
+.cm-lyric-line.duet{text-align:right}
+
+/* v225 English spaces + word-boundary wrap: never split a word across
+   lines (tow/er); break at spaces, slot height already measured. */
+.cm-lyric-line{overflow-wrap:break-word;word-break:normal}
+.cm-lyric-wordunit{display:inline-block;white-space:nowrap}
+
+/* v225 translation style (Kenny phone screenshot): softer, lighter,
+   slightly translucent greenish-white, larger, brightness follows line */
+.cm-lyric-sub{font-size:3.6vh;font-weight:400;letter-spacing:.03em;color:rgba(225,255,230,.62)}
+.cm-lyric-line.active .cm-lyric-sub{color:rgba(232,255,236,.86)}
+.cm-lyric-line.dim-1 .cm-lyric-sub{color:rgba(225,255,230,.5)}
+.cm-lyric-line.dim-2 .cm-lyric-sub{color:rgba(225,255,230,.42)}
+.cm-lyric-line.dim-3 .cm-lyric-sub{color:rgba(225,255,230,.34)}
+.cm-lyric-line.dim-4 .cm-lyric-sub{color:rgba(225,255,230,.26)}
+.controls-hidden .cm-lyric-sub{font-size:4vh}
+.cm-lyric-bg-main{font-size:3.6vh;font-weight:500;color:rgba(230,255,235,.66)}
+.cm-lyric-line.active .cm-lyric-bg-main{color:rgba(235,255,238,.88)}
+.cm-lyric-line.dim-1 .cm-lyric-bg-main{color:rgba(230,255,235,.52)}
+.cm-lyric-line.dim-2 .cm-lyric-bg-main{color:rgba(230,255,235,.44)}
+.cm-lyric-line.dim-3 .cm-lyric-bg-main{color:rgba(230,255,235,.36)}
+.cm-lyric-line.dim-4 .cm-lyric-bg-main{color:rgba(230,255,235,.28)}
+.controls-hidden .cm-lyric-bg-main{font-size:4vh}
+.cm-lyric-bg-sub{font-size:3.2vh}
+.controls-hidden .cm-lyric-bg-sub{font-size:3.5vh}
+
+/* v226 MeiloX translation style, exact proportions from source
+   (LyricScreen.kt / PlayerLyricsView.kt / PlayerKaraokeLineText.kt):
+   primary 34sp w700, translation 22sp w700 (=0.647x primary),
+   lineHeight 1.2em, letterSpacing 0.4sp (~0.018em), caption
+   spacing 2dp, color white alpha 0.4 (phonetic 0.6), font SF Pro
+   with system CJK fallback (here bundled PingFang SC via --sf).
+   MeiloX blends the row with BlendMode.Plus over the fluid bg, so
+   plain alpha compositing needs higher alpha for the same look:
+   active 0.58, dim rows scaled down (row brightness 0.4 there).
+   v225's w400 + green tint was the ugly part. */
+.cm-lyric-sub{font-family:var(--sf);font-size:3.75vh;font-weight:700;line-height:1.2;letter-spacing:.018em;margin-top:.25vh;color:rgba(255,255,255,.34)}
+.cm-lyric-line.active .cm-lyric-sub{color:rgba(255,255,255,.58)}
+.cm-lyric-line.dim-1 .cm-lyric-sub{color:rgba(255,255,255,.4)}
+.cm-lyric-line.dim-2 .cm-lyric-sub{color:rgba(255,255,255,.32)}
+.cm-lyric-line.dim-3 .cm-lyric-sub{color:rgba(255,255,255,.26)}
+.cm-lyric-line.dim-4 .cm-lyric-sub{color:rgba(255,255,255,.2)}
+.controls-hidden .cm-lyric-sub{font-size:4.14vh}
+.cm-lyric-bg-main{font-size:3.75vh;font-weight:700;color:rgba(255,255,255,.5)}
+.cm-lyric-line.active .cm-lyric-bg-main{color:rgba(255,255,255,.72)}
+.cm-lyric-line.dim-1 .cm-lyric-bg-main{color:rgba(255,255,255,.46)}
+.cm-lyric-line.dim-2 .cm-lyric-bg-main{color:rgba(255,255,255,.38)}
+.cm-lyric-line.dim-3 .cm-lyric-bg-main{color:rgba(255,255,255,.3)}
+.cm-lyric-line.dim-4 .cm-lyric-bg-main{color:rgba(255,255,255,.24)}
+.controls-hidden .cm-lyric-bg-main{font-size:4.14vh}
+.cm-lyric-bg-sub{font-size:3.4vh}
+.controls-hidden .cm-lyric-bg-sub{font-size:3.75vh}
+/* v226: no translation toggle at all (always on), heading full width */
+.cm-lyrics-heading{padding-right:0}
+
+/* v229 title/artist larger, harmonious with 5.8vh lyrics + cover */
+.cm-song{font-size:5vh}
+.cm-artist{font-size:3.2vh}
+.controls-hidden .cm-song{font-size:5.4vh}
+.controls-hidden .cm-artist{font-size:3.5vh}
+.cm-lyrics-heading{min-height:10.5vh;gap:.9vh}
+.cm-lyrics-heading b{font-size:4.4vh;cursor:pointer}
+.cm-lyrics-heading span{font-size:3.1vh}
+.controls-hidden .cm-lyrics-heading b{font-size:4.8vh}
+.controls-hidden .cm-lyrics-heading span{font-size:3.4vh}
+.cm-song{cursor:pointer}
+
+/* v229 title menu + bilibili MV in cover position */
+.cm-title-menu{position:absolute;z-index:60;width:660px;max-width:calc(100% - 24px);padding:1vh;border-radius:2.2vh;background:rgba(28,30,36,.92);border:1px solid rgba(255,255,255,.22);box-shadow:0 2vh 6vh rgba(0,0,0,.5)}
+.cm-title-menu[hidden]{display:none}
+.cm-title-menu-item{display:flex;align-items:center;gap:1.4vh;width:100%;padding:1.6vh 1.8vh;border:0;border-radius:1.6vh;background:transparent;color:#fff;font-size:2.9vh;font-weight:600;cursor:pointer;text-align:left}
+.cm-title-menu-item svg{width:4.6vh;height:4.6vh;flex:none;color:#fff}
+.cm-title-menu-item small{margin-left:auto;font-size:2.1vh;font-weight:500;color:rgba(255,255,255,.6);white-space:nowrap}
+.cm-title-menu-item:disabled{opacity:.55;cursor:default}
+.cm-title-menu-item:not(:disabled):active{background:rgba(255,255,255,.16)}
+/* v238 candidate rows under 观看视频 */
+.cm-title-menu-list{max-height:56vh;overflow-y:auto;margin-top:.6vh;padding-top:.6vh;border-top:1px solid rgba(255,255,255,.14)}
+.cm-title-menu-list[hidden]{display:none}
+.cm-title-menu-candidate{display:block;width:100%;padding:1.5vh 1.8vh;border:0;border-radius:1.4vh;background:transparent;color:#fff;text-align:left;cursor:pointer}
+.cm-title-menu-candidate b{display:block;font-size:2.6vh;font-weight:600;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cm-title-menu-candidate small{display:block;margin-top:.4vh;font-size:2.1vh;color:rgba(255,255,255,.6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cm-title-menu-candidate.on{background:rgba(255,255,255,.10)}
+.cm-title-menu-candidate:active{background:rgba(255,255,255,.18)}
+/* v231 Mochy logic: MV is fullscreen from the start, tap toggles controls */
+.cm-bili-video{position:absolute;left:0;top:0;width:100%;height:100%;z-index:80;overflow:hidden;background:#000;cursor:pointer}
+.cm-bili-video[hidden]{display:none}
+.cm-bili-video video{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none}
+.cm-bili-chip{position:absolute;left:1.4vh;bottom:1.4vh;padding:.5vh 1.4vh;border-radius:99px;background:rgba(0,0,0,.55);color:#fff;font-size:2vh;font-weight:600;pointer-events:none}
+
+/* v229 LastWave-style MV overlay controls */
+.cm-bili-bar{position:absolute;left:1.4vh;right:1.4vh;top:1.4vh;display:flex;align-items:center;gap:1vh;z-index:3}
+.cm-bili-spacer{flex:1}
+.cm-bili-pill{display:inline-flex;align-items:center;gap:.8vh;padding:.9vh 1.8vh;border:0;border-radius:99px;background:rgba(20,22,28,.62);color:#fff;font-size:2.3vh;font-weight:600;cursor:pointer;white-space:nowrap}
+.cm-bili-sync{cursor:default}
+.cm-bili-sync i{width:1.3vh;height:1.3vh;border-radius:50%;background:#f5c542;flex:none}
+.cm-bili-sync.ok i{background:#3ddc84}
+.cm-bili-sync em{font-style:normal}
+.cm-bili-round{display:inline-flex;align-items:center;justify-content:center;width:5.6vh;height:5.6vh;border:0;border-radius:50%;background:rgba(20,22,28,.62);color:#fff;font-size:3.4vh;line-height:1;cursor:pointer;flex:none}
+.cm-bili-round svg{width:3vh;height:3vh}
+.cm-bili-aspect{position:absolute;right:1.4vh;bottom:1.4vh;z-index:3}
+.cm-bili-list{position:absolute;left:1.4vh;right:1.4vh;top:8.6vh;z-index:4;max-height:62%;overflow-y:auto;padding:1vh;border-radius:2vh;background:rgba(22,24,30,.94);border:1px solid rgba(255,255,255,.2)}
+.cm-bili-list[hidden]{display:none}
+.cm-bili-option{display:block;width:100%;padding:1.4vh 1.6vh;border:0;border-radius:1.4vh;background:transparent;color:#fff;text-align:left;cursor:pointer}
+.cm-bili-option b{display:block;font-size:2.5vh;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cm-bili-option small{display:block;margin-top:.4vh;font-size:2vh;color:rgba(255,255,255,.6)}
+.cm-bili-option.on{background:rgba(255,255,255,.16)}
+.cm-bili-video.fit-cover video{object-fit:cover}
+.cm-bili-title{position:absolute;left:1.4vh;bottom:1.4vh;z-index:3;max-width:62%;overflow:hidden;text-overflow:ellipsis;cursor:default}
+.cm-bili-bar,.cm-bili-aspect,.cm-bili-title{transition:opacity .25s ease}
+.cm-bili-video.controls-off .cm-bili-bar,.cm-bili-video.controls-off .cm-bili-aspect,.cm-bili-video.controls-off .cm-bili-title{opacity:0;pointer-events:none}
+.cm-bili-video.fit-portrait video{object-fit:cover;width:56.25%;margin:0 auto}
+.cm-bili-chip{display:none}
+
+/* v230 title tap area + feedback */
+.cm-lyrics-heading,.cm-meta{cursor:pointer;-webkit-tap-highlight-color:transparent;border-radius:1.6vh;padding:1vh 1.2vh;margin-left:-1.2vh;transition:background .18s var(--ease),opacity .18s var(--ease)}
+.cm-lyrics-heading:active,.cm-meta:active,.cm-title-tapped{background:rgba(255,255,255,.14)!important;opacity:.85}
+.cm-lyrics-heading b:after{content:"  ›";opacity:.45;font-weight:600}
+.cm-song:after{content:"  ›";opacity:.45;font-weight:600}
+
+/* v232 Mochy-style MV searching/loading screen */
+.cm-bili-loading{position:absolute;left:0;top:0;width:100%;height:100%;z-index:2;overflow:hidden;background:#10141c;color:#fff}
+.cm-bili-loading[hidden]{display:none}
+.cm-bili-loading-bg{position:absolute;left:-6%;top:-6%;width:112%;height:112%;background-size:cover;background-position:center;filter:blur(48px) saturate(1.25);transform:scale(1.08)}
+.cm-bili-loading-shade{position:absolute;left:0;top:0;width:100%;height:100%;background:linear-gradient(100deg,rgba(5,8,14,.42),rgba(5,8,14,.08) 55%,rgba(5,8,14,.30))}
+.cm-bili-loading-thumb{position:absolute;right:4.5vh;top:9vh;width:9vh;height:9vh;border-radius:1.6vh;object-fit:cover;box-shadow:0 1vh 3vh rgba(0,0,0,.45)}
+.cm-bili-loading-text{position:absolute;left:6vw;top:16vh;width:52vw}
+.cm-bili-loading-text b{display:block;font-size:9vh;line-height:1.14;font-weight:800;letter-spacing:.01em;text-shadow:0 1vh 4vh rgba(0,0,0,.35);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.cm-bili-loading-text span{display:block;margin-top:3vh;font-size:3vh;font-weight:600;color:rgba(255,255,255,.72);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cm-bili-spinner{position:absolute;left:50%;top:50%;width:11vh;height:11vh;margin:-5.5vh 0 0 -5.5vh;border-radius:50%;background:rgba(10,14,22,.38);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.cm-bili-spinner:after{content:"";position:absolute;left:1.5vh;top:1.5vh;width:8vh;height:8vh;border-radius:50%;border:.85vh solid rgba(255,255,255,.22);border-top-color:#fff;box-sizing:border-box;animation:cm-bili-spin .9s linear infinite}
+@keyframes cm-bili-spin{to{transform:rotate(360deg)}}
+.cm-bili-loading-status{position:absolute;right:5vw;top:50%;transform:translateY(-50%);font-size:3.4vh;font-weight:600;color:rgba(255,255,255,.92);text-shadow:0 1vh 3vh rgba(0,0,0,.4)}
+.cm-bili-loading-retry{position:absolute;left:50%;top:64%;transform:translateX(-50%);padding:1.4vh 4.5vh;font-size:3vh}
+.cm-bili-video.is-loading .cm-bili-sync,.cm-bili-video.is-loading .cm-bili-choose,.cm-bili-video.is-loading .cm-bili-retry,.cm-bili-video.is-loading .cm-bili-aspect,.cm-bili-video.is-loading .cm-bili-title{display:none}
+@media(prefers-reduced-motion:reduce){.cm-bili-spinner:after{animation-duration:2.4s}}
+.cm-bili-loading-retry[hidden]{display:none!important}
+.cm-bili-center-play{position:absolute;left:50%;top:50%;width:11vh;height:11vh;margin:-5.5vh 0 0 -5.5vh;border-radius:50%;background:rgba(10,14,22,.55);color:#fff;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:3}
+.cm-bili-center-play[hidden]{display:none}
+.cm-bili-center-play svg{width:5.5vh;height:5.5vh;margin-left:.8vh}
+
+/* v234 MV overlay larger tap targets */
+.cm-bili-bar{left:2vh;right:2vh;top:2vh;gap:1.6vh}
+.cm-bili-pill{padding:1.6vh 3vh;font-size:3.4vh;min-height:7.6vh}
+.cm-bili-sync i{width:1.9vh;height:1.9vh}
+.cm-bili-round{width:7.6vh;height:7.6vh;font-size:4.6vh}
+.cm-bili-round svg{width:4.2vh;height:4.2vh}
+.cm-bili-aspect{right:2vh;bottom:2vh}
+.cm-bili-title{left:2vh;bottom:2vh}
+.cm-bili-center-play{width:17vh;height:17vh;margin:-8.5vh 0 0 -8.5vh}
+.cm-bili-center-play svg{width:8.5vh;height:8.5vh;margin-left:1.2vh}
+.cm-bili-list{top:12vh;left:2vh;right:2vh}
+.cm-bili-option{padding:2vh 2.2vh}
+.cm-bili-option b{font-size:3.4vh}
+.cm-bili-option small{font-size:2.7vh}
+.cm-bili-loading-status{font-size:4.2vh}
+.cm-bili-loading-retry{padding:2vh 6vh;font-size:3.8vh}
+
+/* v237 centre button is the only pause/play tap target */
+.cm-bili-center-play{border:0;cursor:pointer;pointer-events:auto;-webkit-tap-highlight-color:transparent}
+.cm-bili-center-play:active{background:rgba(10,14,22,.75)}
+.cm-bili-center-play .cm-bili-icon-pause{display:none;margin-left:0}
+.cm-bili-center-play.is-paused .cm-bili-icon-pause{display:none}
+.cm-bili-center-play:not(.is-paused) .cm-bili-icon-play{display:none}
+.cm-bili-center-play:not(.is-paused) .cm-bili-icon-pause{display:block}
+.cm-bili-video.controls-off .cm-bili-center-play{opacity:0;pointer-events:none}
+.cm-bili-center-play{transition:opacity .25s ease}
+
+/* v239 title/artist under the cover (Apple TV lyrics reference):
+   lyrics column no longer carries a heading; .cm-meta moves under
+   the left cover, centred on it, and stays the MV menu tap target
+   (menu pops upward). Cover view keeps the centred meta. */
+.cm-meta{left:12vw;right:auto;width:76vw;transition:opacity .28s var(--ease),top .55s var(--ease),left .55s var(--ease),width .55s var(--ease)}
+.cm-lyrics-heading{display:none}
+#cm-lyrics-text{height:59vh}
+.controls-hidden #cm-lyrics-text{height:77vh}
+.show-lyrics .cm-meta{opacity:1;pointer-events:auto;left:4vw;width:42vw;top:55vh}
+.show-lyrics .cm-song{font-size:4.4vh}
+.show-lyrics .cm-artist{font-size:3.1vh}
+.controls-hidden.show-lyrics .cm-meta{left:4vw;width:46vw;top:61vh}
+.controls-hidden.show-lyrics .cm-song{font-size:4.8vh}
+.controls-hidden.show-lyrics .cm-artist{font-size:3.4vh}
+/* tap hint points up: the MV menu pops upward from the title */
+.cm-song:after{display:inline-block;transform:rotate(-90deg)}
+.cm-title-menu{transform-origin:50% 100%;animation:cm-title-menu-pop .22s var(--ease)}
+.cm-title-menu-list{max-height:46vh}
+@keyframes cm-title-menu-pop{from{opacity:0;transform:translateY(1.6vh) scale(.97)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.cm-title-menu{animation:none}}
+.show-lyrics .cm-meta{margin-left:0}
+
+/* v240 lyrics reach near screen top; no arrow after song title */
+.cm-lyrics-inline{top:1vh;height:64vh}
+.controls-hidden.show-lyrics .cm-lyrics-inline{top:1vh;height:81vh}
+#cm-lyrics-text{height:64vh;-webkit-mask-image:linear-gradient(180deg,transparent,#000 1.5%,#000 96%,transparent);mask-image:linear-gradient(180deg,transparent,#000 1.5%,#000 96%,transparent)}
+.controls-hidden #cm-lyrics-text{height:81vh}
+.cm-song:after,.cm-lyrics-heading b:after{content:none}
+
+/* v249 MeiloX GlasmioCascadingMenu exact parameters, x1.5 to the
+   1280 canvas (238dp min width, 34dp radius, 10dp content inset,
+   44+12dp subtitle rows, 16sp title normal / 12sp subtitle,
+   20dp icon + 12dp gap, 16dp row inset, container rgba(248,248,250,.64),
+   5dp frost, secondary black .58, chevron 15sp only on submenu rows,
+   parent scale .97 + content alpha .5 while submenu open). */
+.cm-title-menu,.cm-video-menu{position:absolute;z-index:60;padding:15px;border-radius:51px;background:rgba(248,248,250,.64);border:1px solid rgba(255,255,255,.64);box-shadow:0 12px 36px rgba(0,0,0,.35);-webkit-backdrop-filter:blur(8px) saturate(1.6);backdrop-filter:blur(8px) saturate(1.6);color:#000;transition:transform .35s var(--ease),opacity .35s var(--ease)}
+.cm-title-menu{width:357px;max-width:calc(100% - 24px)}
+.cm-title-menu.submenu-open{transform:scale(.97)}
+.cm-title-menu.submenu-open .cm-title-menu-item{opacity:.5}
+.cm-title-menu.submenu-open .cm-title-menu-item.on{opacity:1}
+.cm-video-menu{width:387px;max-width:calc(100% - 24px);transform-origin:0 100%;animation:cm-title-menu-pop .3s var(--ease)}
+.cm-video-menu[hidden]{display:none}
+.cm-title-menu-item{display:flex;align-items:center;gap:18px;width:100%;height:84px;padding:0 24px;border:0;border-radius:36px;background:transparent;color:#000;cursor:pointer;text-align:left;transition:opacity .3s var(--ease)}
+.cm-title-menu-item svg{width:30px;height:30px;flex:none;color:#000}
+.cm-title-menu-text{flex:1;min-width:0}
+.cm-title-menu-text b{display:block;font-size:24px;font-weight:400;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cm-title-menu-text small{display:block;font-size:18px;font-weight:400;line-height:1.35;color:rgba(0,0,0,.58);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cm-title-menu-chevron{flex:none;font-size:23px;font-weight:400;color:rgba(0,0,0,.58)}
+.cm-title-menu-item.on{background:rgba(0,0,0,.06)}
+.cm-title-menu-item:not(:disabled):active{background:rgba(0,0,0,.1)}
+.cm-video-menu .cm-title-menu-list{max-height:58vh;overflow-y:auto;margin:0;padding:0;border-top:0}
+.cm-title-menu-candidate{display:flex;flex-direction:column;justify-content:center;width:100%;height:84px;padding:0 24px;border:0;border-radius:36px;background:transparent;color:#000;text-align:left;cursor:pointer}
+.cm-title-menu-candidate b{display:block;font-size:24px;font-weight:400;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cm-title-menu-candidate small{display:block;font-size:18px;color:rgba(0,0,0,.58);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cm-title-menu-candidate.on{background:rgba(0,0,0,.06)}
+.cm-title-menu-candidate:active{background:rgba(0,0,0,.1)}
+/* MV chooser list in the same MeiloX menu material */
+.cm-bili-list{border-radius:51px;background:rgba(248,248,250,.72);border:1px solid rgba(255,255,255,.64);box-shadow:0 12px 36px rgba(0,0,0,.35);-webkit-backdrop-filter:blur(8px) saturate(1.6);backdrop-filter:blur(8px) saturate(1.6)}
+.cm-bili-option{border-radius:36px;color:#000}
+.cm-bili-option small{color:rgba(0,0,0,.58)}
+.cm-bili-option.on{background:rgba(0,0,0,.06)}
+/* v249 MV canvas rendering + control contrast on any picture */
+.cm-bili-video video{position:absolute!important;left:0!important;top:0!important;width:2px!important;height:2px!important;margin:0!important;opacity:0!important;pointer-events:none}
+.cm-bili-canvas{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;display:block;background:#000;pointer-events:none}
+.cm-bili-video.fit-cover .cm-bili-canvas{object-fit:cover}
+.cm-bili-video.fit-portrait .cm-bili-canvas{object-fit:cover;width:56.25%;margin:0 auto;left:21.875%}
+.cm-bili-pill,.cm-bili-round,.cm-bili-center-play{background:rgba(10,12,18,.72);border:1px solid rgba(255,255,255,.35);box-shadow:0 4px 18px rgba(0,0,0,.45);color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.6)}
+@media(prefers-reduced-motion:reduce){.cm-video-menu{animation:none}}
+
+/* v250 device fix: .cloud-music button (line ~163, specificity 0,1,1)
+   outranked .cm-title-menu-item (0,1,0), painting every menu row as a
+   translucent pill with border+gradient+shadow on device; the v249 mock
+   lacked the .cloud-music root class so it never showed. Also Android
+   WebView/emulator backdrop-filter is weak/absent here, so .64 container
+   read as see-through. Frost fallback: near-opaque light material +
+   stronger blur where supported; rows explicitly flat. */
+.cloud-music .cm-title-menu,.cloud-music .cm-video-menu,.cloud-music .cm-bili-list{background:linear-gradient(160deg,rgba(252,252,254,.96),rgba(238,239,244,.93));border:1px solid rgba(255,255,255,.75);box-shadow:0 18px 48px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.9);-webkit-backdrop-filter:blur(28px) saturate(1.7);backdrop-filter:blur(28px) saturate(1.7)}
+.cloud-music .cm-title-menu-item,.cloud-music .cm-title-menu-candidate,.cloud-music .cm-bili-option{border:0;background:transparent;box-shadow:none}
+.cloud-music .cm-title-menu-item.on,.cloud-music .cm-title-menu-candidate.on,.cloud-music .cm-bili-option.on{background:rgba(0,0,0,.06);border:0;box-shadow:none}
+.cloud-music .cm-title-menu-item:not(:disabled):active,.cloud-music .cm-title-menu-candidate:active,.cloud-music .cm-bili-option:active{background:rgba(0,0,0,.1);border:0;box-shadow:none;transform:none}
+/* classic-skin entry top-left 首页 gets the same round back button */
+.cm-top>a.cm-back-circle{width:46px;height:46px;min-width:46px;padding:0;border-radius:50%;background:rgba(255,255,255,.24);box-shadow:0 1px 2px rgba(85,85,74,.07);font-size:29px;font-weight:400;line-height:1}
+
+/* v253 MV progress bar: sits above the title/aspect row, same
+   show/hide as the other controls, big touch target for dragging */
+.cm-bili-progress{position:absolute;left:2vh;right:2vh;bottom:11.2vh;z-index:3;display:flex;align-items:center;gap:2vh;height:7.6vh;padding:0 2.4vh;border-radius:99px;background:rgba(10,12,18,.72);border:1px solid rgba(255,255,255,.35);box-shadow:0 4px 18px rgba(0,0,0,.45);color:#fff;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:none;transition:opacity .25s ease}
+.cm-bili-progress-now,.cm-bili-progress-left{flex:none;min-width:8vh;font-size:3vh;font-weight:600;font-variant-numeric:tabular-nums;text-shadow:0 1px 4px rgba(0,0,0,.6)}
+.cm-bili-progress-left{text-align:right;color:rgba(255,255,255,.78)}
+.cm-bili-progress-track{position:relative;flex:1;height:1.1vh;border-radius:99px;background:rgba(255,255,255,.32)}
+.cm-bili-progress-fill{position:absolute;left:0;top:0;height:100%;width:0;border-radius:99px;background:#fff}
+.cm-bili-progress-knob{position:absolute;top:50%;left:0;width:3.6vh;height:3.6vh;margin:-1.8vh 0 0 -1.8vh;border-radius:50%;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.5)}
+.cm-bili-video.progress-dragging .cm-bili-progress-track{height:1.7vh}
+.cm-bili-video.progress-dragging .cm-bili-progress-knob{width:4.6vh;height:4.6vh;margin:-2.3vh 0 0 -2.3vh}
+.cm-bili-video.controls-off .cm-bili-progress{opacity:0;pointer-events:none}
+.cm-bili-video.is-loading .cm-bili-progress{display:none}
+
+/* v256 MV bottom transport (prev/pause/next, Kenny green box:
+   between the title pill and the aspect pill) + centre button.
+   Bare white icons like the audio player transport; explicit
+   .cloud-music specificity so the global glass button style
+   (0,1,1) cannot pill them or wash out the centre button. */
+.cm-bili-transport{position:absolute;left:63.5%;right:15.5vh;bottom:2vh;z-index:3;height:7.6vh;display:flex;align-items:center;justify-content:center;gap:3.2vh;transition:opacity .25s ease}
+.cloud-music .cm-bili-transport-btn{flex:none;width:7.6vh;height:7.6vh;padding:0;border:0;background:transparent;box-shadow:none;color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent;filter:drop-shadow(0 1px 4px rgba(0,0,0,.65))}
+.cloud-music .cm-bili-transport-btn:active{border:0;background:transparent;box-shadow:none;opacity:.65;transform:scale(.94)}
+.cm-bili-transport-btn svg{width:4.6vh;height:4.6vh}
+.cm-bili-transport-play svg{width:5.2vh;height:5.2vh}
+.cm-bili-transport-play .cm-bili-icon-pause{display:block}
+.cm-bili-transport-play .cm-bili-icon-play{display:none}
+.cm-bili-transport-play.is-paused .cm-bili-icon-pause{display:none}
+.cm-bili-transport-play.is-paused .cm-bili-icon-play{display:block}
+.cm-bili-video.controls-off .cm-bili-transport{opacity:0;pointer-events:none}
+.cm-bili-video.is-loading .cm-bili-transport{display:none}
+.cloud-music .cm-bili-center-play{background:rgba(10,12,18,.72);border:1px solid rgba(255,255,255,.35);box-shadow:0 4px 18px rgba(0,0,0,.45)}
+.cloud-music .cm-bili-center-play:active{background:rgba(10,14,22,.82);border:1px solid rgba(255,255,255,.35);box-shadow:0 4px 18px rgba(0,0,0,.45)}

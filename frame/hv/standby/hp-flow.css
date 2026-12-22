@@ -1,0 +1,56 @@
+/* HomeView standby face "Flow" — design ported from surfine/HomePlay
+ * FlowFace.swift (GPL-3.0). 1280x800 canvas, rgba only.
+ * Original look: pale lavender base (#d3c2ea), pink/blue glow
+ * concentrated in the centre behind the digits fading to pale at the
+ * edges, translucent glass digits with a thin white outline.
+ * All motion is transform/opacity and pauses via .hp-paused. */
+.f-hp-flow{position:absolute;left:0;top:0;width:1280px;height:800px;overflow:hidden;background:#d9cbee;font-family:var(--sf,"HV PingFang SC","PingFang SC",-apple-system,system-ui,Roboto,sans-serif)}
+
+/* Colour field: blue core -> violet -> magenta ring -> pale fade.
+ * Sized to the digit block so the glow stays concentrated in the
+ * centre and the screen edges remain pale lavender (Swift: radial
+ * gradient r=600 on a 1024 square, squashed y 0.86, slow rotation). */
+.hp-field{position:absolute;left:50%;top:49%;width:980px;height:980px;margin:-490px 0 0 -490px;border-radius:50%;pointer-events:none;
+  background:radial-gradient(ellipse 60% 52% at 50% 50%,#4a66ff 0%,#5a62ff 34%,#9a5cf0 52%,rgba(255,79,174,.78) 66%,rgba(245,155,210,.36) 80%,rgba(217,203,238,0) 92%);
+  animation:hp-spin 140s linear infinite}
+@keyframes hp-spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+
+/* Drifting colour blobs, kept inside the central glow (Swift
+ * flowBlobs: cyan upper, pink lower-left, electric blue lower). */
+.hp-blob{position:absolute;border-radius:50%;pointer-events:none;will-change:transform,opacity}
+.hp-blob-a{left:300px;top:40px;width:520px;height:520px;
+  background:radial-gradient(circle,rgba(95,210,255,.55) 0%,rgba(95,210,255,.26) 45%,rgba(95,210,255,0) 70%);
+  animation:hp-drift-a 29s ease-in-out infinite alternate}
+.hp-blob-b{left:180px;bottom:-60px;width:520px;height:520px;
+  background:radial-gradient(circle,rgba(255,95,192,.5) 0%,rgba(255,95,192,.24) 45%,rgba(255,95,192,0) 70%);
+  animation:hp-drift-b 37s ease-in-out infinite alternate}
+.hp-blob-c{right:220px;bottom:-40px;width:540px;height:540px;
+  background:radial-gradient(circle,rgba(78,91,255,.5) 0%,rgba(78,91,255,.24) 45%,rgba(78,91,255,0) 70%);
+  animation:hp-drift-c 23s ease-in-out infinite alternate}
+@keyframes hp-drift-a{from{transform:translate3d(0,0,0) scale(1);opacity:.85}to{transform:translate3d(70px,44px,0) scale(1.1);opacity:1}}
+@keyframes hp-drift-b{from{transform:translate3d(0,0,0) scale(1.08);opacity:1}to{transform:translate3d(64px,-40px,0) scale(.95);opacity:.85}}
+@keyframes hp-drift-c{from{transform:translate3d(0,0,0) scale(.95);opacity:.88}to{transform:translate3d(-58px,-44px,0) scale(1.1);opacity:1}}
+
+/* White mist at the edges, as if behind glass (Swift vignette). */
+.hp-vignette{position:absolute;left:0;top:0;width:1280px;height:800px;pointer-events:none;
+  background:radial-gradient(ellipse 72% 78% at 50% 50%,rgba(255,255,255,0) 55%,rgba(255,255,255,.34) 100%)}
+
+/* Glass digits (single SVG over the field). */
+.hp-stage{position:absolute;left:0;top:0;width:1280px;height:800px;pointer-events:none}
+.hp-svg{display:block;width:1280px;height:800px;
+  filter:drop-shadow(0 18px 26px rgba(80,50,170,.34))}
+.hp-glyph{font-family:"Arial Rounded MT Bold","HV PingFang SC","PingFang SC",-apple-system,system-ui,Roboto,sans-serif;font-weight:900;letter-spacing:-4px}
+
+/* Date line, bottom centre. */
+.hp-date{position:absolute;left:0;right:0;bottom:30px;text-align:center;
+  font-size:27px;font-weight:600;letter-spacing:2px;color:rgba(255,255,255,.97);
+  text-shadow:0 2px 14px rgba(120,70,190,.65),0 1px 3px rgba(120,70,190,.5)}
+
+/* Paused when the document is hidden or the slide leaves the DOM
+ * (class toggled from hp-flow.js). */
+.f-hp-flow.hp-paused .hp-field,
+.f-hp-flow.hp-paused .hp-blob{animation-play-state:paused}
+
+@media(prefers-reduced-motion:reduce){
+  .hp-field,.hp-blob{animation:none}
+}

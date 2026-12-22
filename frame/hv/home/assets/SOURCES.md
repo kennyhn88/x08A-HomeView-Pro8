@@ -1,3 +1,3 @@
 # 家庭界面纹理
 
-blue-soft.webp 是 WALLPAPER.json 指定的同一张沙丘默认壁纸的模糊纹理，只用于静态卡片背景，不是另一张可选壁纸。
+dunes-light.webp 是 WALLPAPER.json 指定的默认壁纸（沙丘 · 浅色），dunes-dark.webp 是沙丘 · 深色；各自的 *-soft.webp 是模糊纹理，只用于静态卡片背景，不是可选壁纸。

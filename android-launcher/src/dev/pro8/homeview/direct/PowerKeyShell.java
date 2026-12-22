@@ -8,7 +8,7 @@ import org.json.JSONObject;
 
 /** USB shell entry. Uses shell's existing SET_KEYBOARD_LAYOUT grant, never grants it to the app. */
 public final class PowerKeyShell {
-    static final String LAYOUT="io.github.wegooo_cell.homeview/dev.pro8.homeview.direct.PowerKeyboardLayouts/pro8_power";
+    static final String LAYOUT="io.github.kenny.homeview/dev.pro8.homeview.direct.PowerKeyboardLayouts/pro8_power";
     private static Class<?> managerType,identifierType;
     private static Object manager,identifier;
     private static Object invoke(String name,Class<?>[] types,Object... args)throws Exception {

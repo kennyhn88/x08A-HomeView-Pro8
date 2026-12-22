@@ -69,3 +69,10 @@
 #ne-panel-style .ne-thumb-face{transform:scale(.0765625)}
 .ne-options{top:152px}
 .num-surface .num-date{font-weight:600}
+
+/* Quarters: colour fills the whole screen (full-bleed, no card/black
+   surround); the square dial stays centred at the default 768 geometry so
+   the thin numerals keep their breathing room and never touch the edges. */
+.num-surface .nm{transition:left .68s cubic-bezier(.22,.85,.24,1),top .68s cubic-bezier(.22,.85,.24,1),width .68s cubic-bezier(.22,.85,.24,1),height .68s cubic-bezier(.22,.85,.24,1),border-radius .68s cubic-bezier(.22,.85,.24,1),background-color .4s ease}
+.num-surface[data-numerals-style="quarters"]{overflow:visible}
+.num-surface[data-numerals-style="quarters"] .nm{border-radius:0;overflow:visible}

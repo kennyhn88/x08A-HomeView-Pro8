@@ -42,7 +42,7 @@
     if(np&&n%2===1)return 'np';
     var on=HV.facesOn();
     if(t.h>=5&&t.h<9&&n%3===0&&on.weather)return 'weather';
-    var faces=['up','numerals','island','collage','month','today','minimal','analog','sand'];
+    var faces=['up','numerals','island','collage','month','today','minimal','analog','sand','fade','portraits','modular','flow','hpweather'];
     
     faces=faces.filter(function(f){return on[f];});
     if(!faces.length)return 'photo';
@@ -281,6 +281,48 @@
     var d=el('f-min',s);d.tick=function(){tickHands(d,100,100);};d.tick();d.fast=true;return d;
   }
 
+
+  /* Fade (simple-pc.com Wall Dashboard, after Apple HomeView's sundial face):
+     a small dial centred in a lot of white space, numerals 1-12 on a true
+     circle, rotated with the dial (none upside down); only the numerals near
+     the seconds hand show, opacity cos(angle from it)^1.5, nothing beyond a
+     quarter turn. The seconds hand sweeps continuously and the lit half of
+     the dial fades in and out as it goes round. Plum Apple-style hands (thin
+     stem, then a wide rounded blade, starting clear of the pin), a hairline
+     pink seconds hand reaching the numerals, small pink pin, on white.
+     Proportions measured from the author's six-faces photo: dial diameter
+     ~74% of screen height, numerals ~11% of height, minute hand ~0.78 of
+     the numeral radius, hour ~0.55. */
+  function fadeFace(){
+    var s='<svg class="fd" viewBox="0 0 800 800" aria-label="Fade clock"><g font-family="HV PingFang SC, sans-serif" font-weight="300" fill="#111114" text-anchor="middle" font-size="92">';
+    for(var n=1;n<=12;n++){var a=n*Math.PI/6,rot=((n*30+90)%180)-90;if(rot===-90)rot=n===9?-90:90;
+      var x=400+Math.sin(a)*298,y=400-Math.cos(a)*298;
+      s+='<text class="fn" data-n="'+n+'" x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" dy=".35em" transform="rotate('+rot+' '+x.toFixed(1)+' '+y.toFixed(1)+')">'+n+'</text>';}
+    /* Apple hand: hairline stem from near the pin, then a rounded blade. */
+    function hand(cls,len,w){return '<g class="'+cls+'"><line x1="400" y1="400" x2="400" y2="'+(400-len*0.34)+'" stroke="#72263a" stroke-width="3.5" stroke-linecap="round"/>'+
+      '<line x1="400" y1="'+(400-len*0.3)+'" x2="400" y2="'+(400-len)+'" stroke="#72263a" stroke-width="'+w+'" stroke-linecap="round"/></g>';}
+    s+='</g>'+hand('fhh',164,17)+hand('fmh',234,14)+
+      '<line class="fsh" x1="400" y1="442" x2="400" y2="96" stroke="#ef6fc2" stroke-width="3" stroke-linecap="round"/>'+
+      '<circle cx="400" cy="400" r="8" fill="#ef6fc2"/></svg>';
+    var d=el('f-fade',s),nums=d.querySelectorAll('.fn'),
+        hh=d.querySelector('.fhh'),mh=d.querySelector('.fmh'),sh=d.querySelector('.fsh'),raf=0;
+    function draw(){
+      var t=HV.now(),sec=t.getSeconds()+t.getMilliseconds()/1000,
+          min=t.getMinutes()+sec/60,hr=(t.getHours()%12)+min/60,sa=sec*6;
+      hh.setAttribute('transform','rotate('+(hr*30)+' 400 400)');
+      mh.setAttribute('transform','rotate('+(min*6)+' 400 400)');
+      sh.setAttribute('transform','rotate('+sa+' 400 400)');
+      for(var i=0;i<nums.length;i++){var n=+nums[i].getAttribute('data-n'),delta=Math.abs(((n*30-sa+540)%360)-180);
+        nums[i].style.opacity=delta>=90?0:Math.pow(Math.cos(delta*Math.PI/180),1.5).toFixed(3);}
+    }
+    function loop(){raf=0;if(!d.parentNode||inGallery()||document.hidden)return;draw();raf=requestAnimationFrame(loop);}
+    d.tick=function(){draw();if(!raf&&d.parentNode)raf=requestAnimationFrame(loop);};
+    draw();d.fast=true;
+    /* Start sweeping once mounted (gallery previews stay still). */
+    setTimeout(function(){if(d.parentNode&&!inGallery()&&!raf)raf=requestAnimationFrame(loop);},60);
+    return d;
+  }
+
   var PLAY='<svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>',PAUSE='<svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>',
       NEXT='<svg viewBox="0 0 24 24"><path d="M4 4l11 8-11 8zM16 4h3v16h-3z"/></svg>';
   function npFace(){
@@ -295,11 +337,16 @@
     d.addEventListener('click',function(e){e.stopPropagation();location.href='/frame/hv/music/';});
     return d;
   }
-  var FACES={island:function(){var d=el('f-island');return HVIsland.mount(d);},collage:function(){return HVClockCollage.build();},numerals:numeralsFace,sand:sandFace,month:monthFace,minimal:minimalFace,photo:photoFace,depth:photoFace,plain:photoFace,analog:analogFace,today:todayFace,date:todayFace,np:npFace,up:upFace};
+  function hpCtx(){return {frame:function(){return data.frame;},music:function(){return playing();},kind:kind};}
+  var FACES={island:function(){var d=el('f-island');return HVIsland.mount(d);},collage:function(){return HVClockCollage.build();},numerals:numeralsFace,sand:sandFace,month:monthFace,minimal:minimalFace,fade:fadeFace,photo:photoFace,depth:photoFace,plain:photoFace,analog:analogFace,today:todayFace,date:todayFace,np:npFace,up:upFace,
+    portraits:function(){return HVHPportraits.mount(el('f-hp-portraits'),hpCtx());},
+    modular:function(){return HVHPmodular.mount(el('f-hp-modular'),hpCtx());},
+    flow:function(){return HVHPflow.mount(el('f-hp-flow'),hpCtx());},
+    hpweather:function(){return HVHPweather.mount(el('f-hp-weather'),hpCtx());}};
 
   /* ---------- loop ---------- */
   function show(forced){
-    var name=typeof forced==='string'&&FACES[forced]?forced:nextFace(), d=(FACES[name]||photoFace)();
+    var name=typeof forced==='string'&&FACES[forced]?forced:nextFace();if(window.HVNumerals&&HVNumerals.paintPage)HVNumerals.paintPage('');var d=(FACES[name]||photoFace)();
     currentName=name;d.setAttribute('data-clock-face',name);
     stage.appendChild(d);
     var old=cur;cur=d;

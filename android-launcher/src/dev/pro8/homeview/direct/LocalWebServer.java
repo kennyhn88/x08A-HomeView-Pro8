@@ -11,7 +11,7 @@ import java.util.concurrent.*;
 
 /** Small bounded loopback server: no LAN listener and no external runtime. */
 final class LocalWebServer implements Closeable {
-    static final String HOME="http://127.0.0.1:8806/frame/hv/";
+    static final String HOME="http://127.0.0.1:8807/frame/hv/";
     private final Context context;
     private final String token;
     private final NetEaseClient music;
@@ -35,7 +35,7 @@ final class LocalWebServer implements Closeable {
         File key=new File(context.getFilesDir(),"local-session");if(!key.exists()){try(FileOutputStream out=new FileOutputStream(key)){out.write(UUID.randomUUID().toString().getBytes("UTF-8"));}}
         try(InputStream in=new FileInputStream(key)){token=new String(NetEaseClient.read(in,128),"UTF-8");}
         listener=new ServerSocket();
-        try {listener.setReuseAddress(true);listener.bind(new InetSocketAddress(InetAddress.getByName("127.0.0.1"),8806),24);}
+        try {listener.setReuseAddress(true);listener.bind(new InetSocketAddress(InetAddress.getByName("127.0.0.1"),8807),24);}
         catch(IOException e){listener.close();workers.shutdownNow();throw e;}
         Thread accept=new Thread(()->{while(running)try{final Socket s=listener.accept();s.setSoTimeout(8000);try{workers.execute(()->serve(s));}catch(RejectedExecutionException e){s.close();}}catch(IOException e){if(running)android.util.Log.w("HomeViewLocal","Local connection unavailable");}},"homeview-loopback");accept.setDaemon(true);accept.start();
     }
@@ -44,7 +44,7 @@ final class LocalWebServer implements Closeable {
     @Override public void close(){running=false;family.close();album.close();calendarMobile.close();weather.close();calendar.close();try{listener.close();}catch(Exception ignored){}workers.shutdownNow();}
     private String line(InputStream in,int limit) throws IOException {ByteArrayOutputStream out=new ByteArrayOutputStream();int c;while((c=in.read())!=-1){if(c=='\n')break;if(out.size()>=limit)throw new IOException("Header too long");if(c!='\r')out.write(c);}return out.toString("ISO-8859-1");}
     private void serve(Socket s){try(Socket socket=s){InputStream in=socket.getInputStream();OutputStream out=socket.getOutputStream();String[] first=line(in,4096).split(" ");if(first.length!=3)return;String method=first[0];Map<String,String> h=new HashMap<>();int bytes=0;while(true){String l=line(in,8192);bytes+=l.length();if(bytes>32768)throw new IOException("Headers too long");if(l.isEmpty())break;int p=l.indexOf(':');if(p>0)h.put(l.substring(0,p).trim().toLowerCase(Locale.ROOT),l.substring(p+1).trim());}
-            if(!"127.0.0.1:8806".equals(h.get("host"))){send(out,403,"text/plain",new byte[0],false,false);return;}
+            if(!"127.0.0.1:8807".equals(h.get("host"))){send(out,403,"text/plain",new byte[0],false,false);return;}
             boolean bootstrap=token.equals(h.get("x-homeview-local")),auth=bootstrap;
             for(String pair:h.getOrDefault("cookie","").split(";"))if(pair.trim().equals("hv_local="+token))auth=true;
             Uri uri=Uri.parse(first[1]);String path=uri.getPath();if(path==null||!first[1].startsWith("/")||first[1].startsWith("//")||path.contains("..")||path.indexOf('\\')>=0){send(out,400,"text/plain",new byte[0],false,false);return;}
@@ -71,6 +71,8 @@ final class LocalWebServer implements Closeable {
                 if(path.startsWith("/api/frame/photo/import-")&&method.equals("GET")){try{byte[] b=album.image(uri);send(out,200,path.endsWith(".webp")?"image/webp":"image/jpeg",b,false,true);}catch(FileNotFoundException e){send(out,404,"text/plain",new byte[0],false,false);}return;}
                 if(path.startsWith("/api/airplay/")){LocalAirPlay receiver=((HomeViewApplication)context).airplay();if(method.equals("GET")&&path.equals("/api/airplay/state")){json(out,receiver.state(),200);return;}if(method.equals("GET")&&path.equals("/api/airplay/art")){try{send(out,200,"image/jpeg",receiver.artwork("1".equals(uri.getQueryParameter("ambient"))),false,true);}catch(FileNotFoundException e){send(out,404,"text/plain",new byte[0],false,false);}return;}if(method.equals("POST")&&path.equals("/api/airplay/control")){int len=Integer.parseInt(h.getOrDefault("content-length","0"));if(len<0||len>256)throw new IllegalArgumentException("请求过大");byte[] b=new byte[len];new DataInputStream(in).readFully(b);json(out,receiver.control(new JSONObject(new String(b,"UTF-8")).optString("action")),200);return;}if(method.equals("POST")&&path.equals("/api/airplay/start")){context.startForegroundService(new android.content.Intent(context,AirPlayService.class));json(out,NetEaseClient.obj("ok",true),200);return;}if(method.equals("POST")&&path.equals("/api/airplay/stop")){if(!context.stopService(new android.content.Intent(context,AirPlayService.class)))receiver.stop();json(out,NetEaseClient.obj("ok",true),200);return;}throw new IllegalArgumentException("请求无效");}
                 if(path.startsWith("/api/ha/")){String action=path.substring(8);JSONObject result;if(method.equals("GET")&&action.equals("status"))result=family.status();else if(method.equals("GET")&&action.equals("entities"))result=family.entities();else if(method.equals("POST")){int len=Integer.parseInt(h.getOrDefault("content-length","0"));if(len<0||len>4096)throw new IllegalArgumentException("请求过大");byte[] b=new byte[len];new DataInputStream(in).readFully(b);JSONObject data=new JSONObject(new String(b,"UTF-8"));if(action.equals("provider"))result=family.select(data);else if(action.equals("login"))result=ha.login();else if(action.equals("name"))result=ha.rename(data);else if(action.equals("pins"))result=family.pins(data);else if(action.equals("control"))result=family.control(data);else throw new IllegalArgumentException("请求无效");}else throw new IllegalArgumentException("请求无效");json(out,result,200);return;}
+                if(path.equals("/api/frame/bili/stream")&&method.equals("GET")){biliStream(out,uri.getQueryParameter("url"),h.get("range"));return;}
+                if(path.equals("/api/frame/lx/request")&&method.equals("POST")){int len=Integer.parseInt(h.getOrDefault("content-length","0"));if(len<1||len>512*1024)throw new IllegalArgumentException("洛雪请求过大");byte[] b=new byte[len];new DataInputStream(in).readFully(b);JSONObject result;try{result=LxProxy.request(new JSONObject(new String(b,"UTF-8")));}catch(Exception e){throw new IllegalArgumentException("代理失败 "+e.getClass().getSimpleName()+": "+e.getMessage());}result.put("ok",true);json(out,result,200);return;}
                 if(path.startsWith("/api/frame/netease/")){String action=path.substring("/api/frame/netease/".length());if(method.equals("GET")&&action.equals("art")){String size=uri.getQueryParameter("size");byte[] b=music.artwork(uri.getQueryParameter("url"),size==null?512:Integer.parseInt(size),"1".equals(uri.getQueryParameter("ambient")));send(out,200,"image/jpeg",b,false,true);return;}JSONObject result;
                     if(method.equals("GET"))result=music.get(action,uri);else{int length=Integer.parseInt(h.getOrDefault("content-length","0"));if(length<0||length>8192)throw new IllegalArgumentException("请求过大");byte[] body=new byte[length];int offset=0,n;while(offset<length&&(n=in.read(body,offset,length-offset))>0)offset+=n;if(offset!=length)throw new IOException("请求不完整");JSONObject data=new JSONObject(length==0?"{}":new String(body,"UTF-8"));if(action.equals("like"))result=music.post(action,data);else if(action.equals("qr/start")||action.equals("qr/check"))result=music.qr(action.substring(3),data);else throw new IllegalArgumentException("请求无效");}result.put("ok",true);json(out,result,200);return;}
                 if(path.equals("/api/local/config")){json(out,NetEaseClient.obj("ok",true,"ha_configured",!ha.base().isEmpty()),200);return;}
@@ -115,6 +117,29 @@ final class LocalWebServer implements Closeable {
         int ip=wifi==null||wifi.getConnectionInfo()==null?0:wifi.getConnectionInfo().getIpAddress();
         InetAddress address=InetAddress.getByAddress(new byte[]{(byte)ip,(byte)(ip>>8),(byte)(ip>>16),(byte)(ip>>24)});
         if(!address.isSiteLocalAddress()||NetworkInterface.getByInetAddress(address)==null)throw new IllegalArgumentException("暂时没有可用的家庭 Wi-Fi 地址，请重连后再试");return address;
+    }
+
+    /** Forward a bilibili CDN mp4 with the Referer the CDN requires;
+     *  the WebView cannot set it on a <video> element. Range passes
+     *  through so seeking/buffering work. Host whitelist only. */
+    private void biliStream(OutputStream out,String url,String range) throws Exception {
+        URI uri;try{uri=new URI(url==null?"":url);}catch(Exception e){send(out,400,"text/plain",new byte[0],false,false);return;}
+        String host=uri.getHost()==null?"":uri.getHost().toLowerCase(Locale.ROOT);
+        boolean allowed=host.endsWith(".bilivideo.com")||host.endsWith(".bilivideo.cn")||host.endsWith(".hdslb.com")||host.endsWith(".akamaized.net");
+        if(!"https".equalsIgnoreCase(uri.getScheme())||!allowed||uri.getUserInfo()!=null){send(out,403,"text/plain",new byte[0],false,false);return;}
+        HttpURLConnection c=(HttpURLConnection)uri.toURL().openConnection();
+        c.setConnectTimeout(10000);c.setReadTimeout(60000);c.setInstanceFollowRedirects(true);
+        c.setRequestProperty("User-Agent","Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36");
+        c.setRequestProperty("Referer","https://www.bilibili.com/");
+        if(range!=null&&range.startsWith("bytes="))c.setRequestProperty("Range",range);
+        int status=c.getResponseCode();
+        if(status!=200&&status!=206){send(out,502,"text/plain",new byte[0],false,false);c.disconnect();return;}
+        StringBuilder head=new StringBuilder("HTTP/1.1 "+status+" "+(status==206?"Partial Content":"OK")+"\r\nContent-Type: video/mp4\r\nAccept-Ranges: bytes\r\nConnection: close\r\nCache-Control: no-store\r\n");
+        long length=c.getContentLengthLong();if(length>=0)head.append("Content-Length: ").append(length).append("\r\n");
+        String contentRange=c.getHeaderField("Content-Range");if(contentRange!=null)head.append("Content-Range: ").append(contentRange).append("\r\n");
+        head.append("\r\n");out.write(head.toString().getBytes("UTF-8"));out.flush();
+        try(InputStream in=c.getInputStream()){byte[] buffer=new byte[65536];int n;while((n=in.read(buffer))>0){out.write(buffer,0,n);out.flush();}}
+        finally{c.disconnect();}
     }
     private byte[] calendarQR(String url)throws Exception {
         Map<com.google.zxing.EncodeHintType,Object> hints=new EnumMap<>(com.google.zxing.EncodeHintType.class);hints.put(com.google.zxing.EncodeHintType.MARGIN,4);hints.put(com.google.zxing.EncodeHintType.ERROR_CORRECTION,com.google.zxing.qrcode.decoder.ErrorCorrectionLevel.M);

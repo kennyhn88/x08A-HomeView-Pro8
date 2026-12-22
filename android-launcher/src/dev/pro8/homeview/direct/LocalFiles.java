@@ -12,7 +12,7 @@ import org.json.*;
 
 /** Read-only metadata for actual primary shared storage. Web clients use opaque handles. */
 final class LocalFiles {
-    static final String AUTHORITY="io.github.wegooo_cell.homeview.localfiles";
+    static final String AUTHORITY="io.github.kenny.homeview.localfiles";
     private final Context context;
     private final File storage=Environment.getExternalStorageDirectory();
     private final LinkedHashMap<String,Node> nodes=new LinkedHashMap<>();

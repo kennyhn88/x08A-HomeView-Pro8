@@ -3,8 +3,8 @@
   "version": "v0.1.6",
   "homeview": {
     "name": "HomeView",
-    "package": "io.github.wegooo_cell.homeview",
-    "version_code": 180,
+    "package": "io.github.kenny.homeview",
+    "version_code": 181,
     "sha256": "bfd8124a06205024ac2558a656c1f77b3b7cf128acf6eaf869caad0b3260111a",
     "certificate_sha256": "63f269706aaecd9e301e53b5a30f929a4344020c33759b4f30366be46a9c9c00",
     "url": "https://github.com/wegooo-cell/x08A-HomeView-Pro8/releases/download/v0.1.6/homeview-pro8.apk"
@@ -30,7 +30,7 @@
     },
     "homeview_widget_bridge": {
       "name": "视频标题与封面只读兼容组件",
-      "package": "io.github.wegooo_cell.homeview.bili_bridge",
+      "package": "io.github.kenny.homeview.bili_bridge",
       "version_code": 1,
       "sha256": "2a63e18de27aa9f952b77aab6188be13150c43913153253c9fcc97ef4429fd21",
       "certificate_sha256": "47093be42e10de68eef68ac0a6c4621c2b6c9c765fce440f95fcb8cba64b7104",

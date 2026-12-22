@@ -1,0 +1,52 @@
+/* HomeView standby face "hp-portraits": full-bleed photo, huge compressed frosted-glass
+   HH / MM digits. Ported from surfine/HomePlay
+   PhotosFace.swift (GPL-3.0); the subject depth cutout is not possible in this WebView, so
+   the glass is approximated with a blurred copy of the photo clipped to the glyphs
+   (background-clip:text, geometry aligned in hp-portraits.js) plus a rim stroke and sheen.
+   Fixed 1280x800 design canvas. rgba() only, no backdrop-filter (old WebView). */
+
+.f-hp-portraits{position:absolute;top:0;right:0;bottom:0;left:0;overflow:hidden;
+  background:rgba(24,20,28,1);color:rgba(255,255,255,1);
+  font-family:"HV PingFang SC","PingFang SC",sans-serif}
+
+/* photo layer; empty state swaps in the warm HomePlay gradient
+   (#f6c9a8 -> #e9a3a8 -> #b79ad6, written as rgba) */
+.f-hp-portraits .hp-photo{position:absolute;top:0;right:0;bottom:0;left:0;
+  background-position:center;background-size:cover;background-repeat:no-repeat}
+.f-hp-portraits.hp-empty .hp-photo{
+  background-image:linear-gradient(160deg,rgba(246,201,168,1) 0%,rgba(233,163,168,1) 52%,rgba(183,154,214,1) 100%)}
+
+/* digits: glyphs span roughly 6%..59% of the 800px height (48..472px).
+   Geometry (left/right/width/top, scaleX compression) is set inline by the JS from the
+   same constants it uses to align the clipped photo copy; values here mirror them. */
+.f-hp-portraits .hp-digits{position:absolute;top:0;right:0;bottom:0;left:0;
+  filter:drop-shadow(0 10px 28px rgba(0,0,0,.32))}
+.f-hp-portraits .hp-num{position:absolute;top:-53px;width:760px;display:block;
+  font-size:556px;line-height:1;font-weight:700;letter-spacing:-.03em;
+  font-variant-numeric:tabular-nums;white-space:nowrap;
+  transform:scaleX(.8);
+  /* fallback when background-clip:text is unavailable: translucent white + rim shadow */
+  color:rgba(255,255,255,.78);
+  text-shadow:0 2px 0 rgba(255,255,255,.35),0 14px 44px rgba(0,0,0,.38)}
+.f-hp-portraits .hp-hh{left:40px;text-align:left;transform-origin:0 0}
+.f-hp-portraits .hp-mm{right:40px;text-align:right;transform-origin:100% 0}
+
+/* glass mode: blurred photo copy shows through the glyphs (image/size/position inline) */
+.f-hp-portraits.hp-glass .hp-num{color:rgba(255,255,255,0);-webkit-text-fill-color:rgba(255,255,255,0);
+  -webkit-background-clip:text;background-clip:text;background-repeat:no-repeat,no-repeat;
+  text-shadow:none}
+/* rim: stroked copy of the same glyphs, fill transparent so the glass shows inside */
+.f-hp-portraits.hp-glass .hp-num:before{content:attr(data-t);position:absolute;left:0;right:0;top:0;
+  text-align:inherit;color:rgba(255,255,255,0);-webkit-text-fill-color:rgba(255,255,255,0);
+  -webkit-text-stroke:2px rgba(255,255,255,.52)}
+/* sheen: top-light gradient clipped to the glyphs */
+.f-hp-portraits.hp-glass .hp-num:after{content:attr(data-t);position:absolute;left:0;right:0;top:0;
+  text-align:inherit;color:rgba(255,255,255,0);-webkit-text-fill-color:rgba(255,255,255,0);
+  background-image:linear-gradient(180deg,rgba(255,255,255,.5) 0%,rgba(255,255,255,.06) 46%,rgba(255,255,255,0) 62%,rgba(255,255,255,.2) 100%);
+  -webkit-background-clip:text;background-clip:text}
+
+/* empty-state hint below the digits */
+.f-hp-portraits .hp-hint{display:none;position:absolute;left:0;right:0;top:640px;text-align:center;
+  font-size:29px;line-height:1.3;font-weight:600;letter-spacing:3px;
+  color:rgba(255,255,255,.94);text-shadow:0 2px 16px rgba(122,62,96,.4)}
+.f-hp-portraits.hp-empty .hp-hint{display:block}

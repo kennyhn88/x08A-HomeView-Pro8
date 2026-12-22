@@ -91,6 +91,10 @@ public final class HomeActivity extends Activity {
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
+        // Fixed 1280x800 canvas: never follow the system font scale.
+        // On phones with enlarged fonts textZoom inflated large text
+        // (calendar icon date) out of its fixed-size box (v192).
+        settings.setTextZoom(100);
         settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(true);
         settings.setMediaPlaybackRequiresUserGesture(false);
@@ -173,7 +177,7 @@ public final class HomeActivity extends Activity {
         return false;
     }
 
-    private boolean localPage(String url){try{Uri u=Uri.parse(url);return "http".equals(u.getScheme())&&"127.0.0.1".equals(u.getHost())&&u.getPort()==8806&&u.getUserInfo()==null;}catch(Exception e){return false;}}
+    private boolean localPage(String url){try{Uri u=Uri.parse(url);return "http".equals(u.getScheme())&&"127.0.0.1".equals(u.getHost())&&u.getPort()==8807&&u.getUserInfo()==null;}catch(Exception e){return false;}}
     private void startQuickActivity(Intent intent){startActivity(intent);overridePendingTransition(0,0);}
     private void requestFileAccess(){
         LocalFiles files=((HomeViewApplication)getApplication()).files();if(files.granted()){notifyLocalRefresh();return;}

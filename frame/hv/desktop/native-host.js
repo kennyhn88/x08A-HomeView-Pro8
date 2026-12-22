@@ -41,7 +41,7 @@
   }
   var homeCacheTimer=0;var loadingCover=document.createElement('div');loadingCover.className='native-app-loading-cover';loadingCover.hidden=true;loadingCover.setAttribute('aria-hidden','true');document.body.appendChild(loadingCover);
   function bindFrame(f){try{var doc=f.contentDocument;if(!doc)return;doc.addEventListener('pointerdown',function(){if(window.HVHomeIndicator)HVHomeIndicator.show();},true);
-    doc.addEventListener('click',function(e){var link=e.target.closest('a[href]');if(!link)return;var u=new URL(link.href,location.href);
+    doc.addEventListener('click',function(e){var link=e.target.closest('a[href]');if(!link||link.hasAttribute('data-shelf')||(link.getAttribute('href')||'').charAt(0)==='#')return;var u=new URL(link.href,location.href);
       if(u.origin!==location.origin||u.pathname.indexOf('/frame/hv/')!==0)return;if(u.pathname==='/frame/hv/files/'){if(/Pro8HomeView/.test(navigator.userAgent))location.href='pro8://files';else if(window.HV)HV.toast('请在 Pro8 上打开文件管理器');return;}
       e.preventDefault();e.stopImmediatePropagation();open(u.pathname+u.search);
     },true);

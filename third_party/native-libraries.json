@@ -18,5 +18,25 @@
     "file": "android-launcher/lib/armeabi-v7a/libairplay_native.so",
     "sha256": "116138cf2cb275a7912b0e0bb43ba0ed4818e4491b0fe5ee9331d01dfa68ccdb",
     "source": "Android AirPlay Server v0.0.36 release, unmodified library"
+  },
+  {
+    "file": "android-launcher/lib/arm64-v8a/libcrypto.so",
+    "sha256": "2b43d88b4b78e4eb4db86b8965d144f5ea2d3cc75cad8024d3d874fe507e655d",
+    "source": "Android AirPlay Server v0.0.36 release, unmodified library"
+  },
+  {
+    "file": "android-launcher/lib/arm64-v8a/liboboe.so",
+    "sha256": "979d14353e7e95de1047fbe7321da6c07bc47e30ee2b2cb8b57a1a58ef026587",
+    "source": "Android AirPlay Server v0.0.36 release, unmodified library"
+  },
+  {
+    "file": "android-launcher/lib/arm64-v8a/libc++_shared.so",
+    "sha256": "92ee8da641b969254cc8723f64aa115d36c8ffa87115e38bc9cb89e3eefee839",
+    "source": "Android AirPlay Server v0.0.36 release, unmodified library"
+  },
+  {
+    "file": "android-launcher/lib/arm64-v8a/libairplay_native.so",
+    "sha256": "a8e82827fee59faf2ad20ce83c6421e111374ca544e8d7002f28ede3d5c68bc4",
+    "source": "Android AirPlay Server v0.0.36 release, unmodified library"
   }
 ]

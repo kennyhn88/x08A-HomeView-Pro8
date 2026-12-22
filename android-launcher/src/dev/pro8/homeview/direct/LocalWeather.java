@@ -12,7 +12,8 @@ import java.util.zip.GZIPInputStream;
 
 /** One configured city; network work never holds the UI or loopback request. */
 final class LocalWeather implements Closeable {
-    private static final long FRESH_MS=900000,RETRY_MS=60000;
+    private static final long FRESH_MS=900000,FALLBACK_FRESH_MS=180000,RETRY_MS=60000;
+    private static long freshWindow(JSONObject saved){return saved!=null&&saved.optBoolean("fallback")?FALLBACK_FRESH_MS:FRESH_MS;}
     private static final Set<String> ZONES=new HashSet<>(Arrays.asList(TimeZone.getAvailableIDs()));
     interface Fetcher { JSONObject get(String url,int timeout)throws Exception; }
     private final Fetcher fetcher;
@@ -107,7 +108,7 @@ final class LocalWeather implements Closeable {
     private static String encode(String value)throws Exception{return URLEncoder.encode(value,"UTF-8");}
     synchronized JSONObject state()throws Exception{
         long now=clock.getAsLong();
-        if(location!=null&&!closed&&!loading&&(forceNext||saved==null||saved.optInt("cache_version")!=3||now-saved.optLong("fetched_at")>FRESH_MS||now<saved.optLong("fetched_at")||!lastError.isEmpty())&&(lastAttempt==0||now<lastAttempt||now-lastAttempt>=RETRY_MS)){
+        if(location!=null&&!closed&&!loading&&(forceNext||saved==null||saved.optInt("cache_version")!=3||now-saved.optLong("fetched_at")>freshWindow(saved)||now<saved.optLong("fetched_at")||!lastError.isEmpty())&&(lastAttempt==0||now<lastAttempt||now-lastAttempt>=RETRY_MS)){
             final JSONObject requested=new JSONObject(location.toString());final long revision=generation;loading=true;lastAttempt=now;forceNext=false;
             worker.execute(()->update(requested,revision,now));
         }
@@ -117,14 +118,14 @@ final class LocalWeather implements Closeable {
         synchronized(this){if(closed||revision!=generation)return;}
         try{
             JSONObject fresh=WeatherProviders.fetch(requested,now,(url,timeout)->fetcher.get(url,timeout));
-            synchronized(this){if(!closed&&revision==generation){saved=fresh;lastError="";persist();}}
+            synchronized(this){if(!closed&&revision==generation){if(!fresh.optBoolean("fallback"))fresh.put("primary_at",now);saved=WeatherProviders.mergePrimaryGaps(fresh,saved,now);lastError="";persist();}}
         }catch(Exception failure){synchronized(this){if(!closed&&revision==generation)lastError="天气源暂不可用，将自动重试";}android.util.Log.w("HomeViewWeather","Both weather sources unavailable: "+failure.getClass().getSimpleName());}
         finally{synchronized(this){if(revision==generation)loading=false;}}
     }
     synchronized JSONObject refresh()throws Exception{if(!loading){lastAttempt=0;forceNext=true;}return state();}
     private JSONObject result()throws Exception{
         JSONObject out=saved==null?new JSONObject().put("ok",true).put("weather",JSONObject.NULL).put("aqi",JSONObject.NULL):new JSONObject(saved.toString());
-        long now=clock.getAsLong();boolean stale=saved==null||saved.optInt("cache_version")!=3||now-saved.optLong("fetched_at")>FRESH_MS||now<saved.optLong("fetched_at")||!lastError.isEmpty();
+        long now=clock.getAsLong();boolean stale=saved==null||saved.optInt("cache_version")!=3||now-saved.optLong("fetched_at")>freshWindow(saved)||now<saved.optLong("fetched_at")||!lastError.isEmpty();
         return out.put("city",location==null?"未设置城市":location.getString("name")).put("location",location==null?JSONObject.NULL:new JSONObject(location.toString()))
             .put("location_key",location==null?"":key(location)).put("requires_location",location==null).put("loading",loading).put("weather_error",lastError)
             .put("stale",stale).put("cached",saved!=null&&(stale||loading)).put("calendar_events",new JSONArray());

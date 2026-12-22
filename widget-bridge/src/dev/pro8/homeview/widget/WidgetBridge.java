@@ -11,9 +11,9 @@ import java.security.MessageDigest;
 
 /** A fixed, read-only title/cover interface between two first-party signing identities. */
 public final class WidgetBridge extends ContentProvider {
- private static final String MAIN="io.github.wegooo_cell.homeview";
+ private static final String MAIN="io.github.kenny.homeview";
  private static final String MAIN_CERT="63f269706aaecd9e301e53b5a30f929a4344020c33759b4f30366be46a9c9c00";
- private static final String SOURCE="dev.pro8.bili.widget",AUTH="io.github.wegooo_cell.homeview.bili_bridge";
+ private static final String SOURCE="dev.pro8.bili.widget",AUTH="io.github.kenny.homeview.bili_bridge";
  private static final String[] COLUMNS={"title","bvid","updated_at","cover_uri","source","pending","available"};
  private boolean watching;
  public boolean onCreate(){return true;}

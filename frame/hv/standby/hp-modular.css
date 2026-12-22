@@ -1,0 +1,39 @@
+/* HomePlay Modular face, ported to HomeView standby (1280x800).
+   Design after surfine/HomePlay ModularFace.swift (GPL-3.0); see hp-modular.js.
+   Flat grey-blue ground, four quadrants directly on the background, no cards. */
+.f-hp-modular{background:#93abb1;overflow:hidden;color:#0a0b0c;font-family:"HV PingFang SC",sans-serif}
+.f-hp-modular .hpm-q{position:absolute}
+.f-hp-modular .hpm-tl{left:56px;top:40px;width:560px;height:360px}
+.f-hp-modular .hpm-tr{left:716px;top:20px;width:488px;height:380px}
+.f-hp-modular .hpm-bl{left:56px;top:436px;width:560px;height:324px}
+.f-hp-modular .hpm-br{left:716px;top:436px;width:508px;height:324px}
+
+/* Top-left: weekday + month, huge day number */
+.f-hp-modular .hpm-dow{font-size:67px;line-height:1.05;font-weight:700;color:#fff;letter-spacing:1px}
+.f-hp-modular .hpm-dow .hpm-mo{color:#3e4a4e;margin-left:18px}
+.f-hp-modular .hpm-day{font-size:272px;line-height:.86;font-weight:600;color:#0a0b0c;letter-spacing:-10px;margin-left:-8px;margin-top:6px}
+
+/* Top-right: analog clock (SVG built in JS) */
+.f-hp-modular .hpm-clock{position:absolute;left:64px;top:10px;width:360px;height:360px}
+.f-hp-modular .hpm-clock text{font-family:"HV PingFang SC",sans-serif;font-size:31px;font-weight:600;fill:#0a0b0c}
+
+/* Bottom-left: now playing */
+.f-hp-modular .hpm-note{position:absolute;right:6px;top:2px;font-size:36px;font-weight:700;color:#fff;line-height:1}
+.f-hp-modular .hpm-art{position:absolute;left:0;top:16px;width:180px;height:180px;border-radius:18px;overflow:hidden;background:linear-gradient(145deg,#5d7278,#39474c)}
+.f-hp-modular .hpm-art img{width:100%;height:100%;object-fit:cover;display:block}
+.f-hp-modular .hpm-art .hpm-art-note{position:absolute;left:0;top:0;width:180px;height:180px;line-height:180px;text-align:center;font-size:84px;color:rgba(255,255,255,.75)}
+.f-hp-modular .hpm-bl.empty .hpm-art{background:linear-gradient(145deg,#7d9299,#5d7278)}
+.f-hp-modular .hpm-meta{position:absolute;left:208px;top:30px;width:348px}
+.f-hp-modular .hpm-title{font-size:35px;line-height:1.18;font-weight:700;color:#fff;text-transform:uppercase;letter-spacing:.5px;max-height:84px;overflow:hidden}
+.f-hp-modular .hpm-artist{font-size:27px;line-height:1.25;font-weight:500;color:#3e4a4e;margin-top:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.f-hp-modular .hpm-pill{display:inline-block;margin-top:22px;padding:10px 26px 11px;border-radius:999px;background:rgba(0,0,0,.12);color:#fff;font-size:25px;font-weight:600;line-height:1}
+.f-hp-modular .hpm-pill .hpm-ico{display:inline-block;vertical-align:-2px;margin-right:12px}
+.f-hp-modular .hpm-ico-pause{width:16px;height:18px;border-left:6px solid #fff;border-right:6px solid #fff}
+.f-hp-modular .hpm-ico-play{width:0;height:0;border-top:9px solid transparent;border-bottom:9px solid transparent;border-left:15px solid #fff}
+.f-hp-modular .hpm-bl.empty .hpm-pill{opacity:.45}
+.f-hp-modular .hpm-bl.empty .hpm-title{color:rgba(255,255,255,.85);text-transform:none}
+
+/* Bottom-right: wordmark + weather line, vertically centred */
+.f-hp-modular .hpm-brand{position:absolute;left:0;right:0;top:104px;text-align:center;font-size:42px;line-height:1.1;font-weight:600;color:#fff;letter-spacing:.5px}
+.f-hp-modular .hpm-wx{position:absolute;left:0;right:0;top:172px;text-align:center;font-size:31px;line-height:1.2;font-weight:600;color:#0a0b0c}
+.f-hp-modular .hpm-wx .hpm-wx-soft{color:#3e4a4e;font-weight:500}

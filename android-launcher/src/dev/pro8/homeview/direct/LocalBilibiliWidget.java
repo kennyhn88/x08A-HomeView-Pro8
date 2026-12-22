@@ -2,7 +2,7 @@ package dev.pro8.homeview.direct;
 import android.content.*;import android.content.pm.*;import android.database.*;import android.graphics.*;import android.net.Uri;import android.os.*;import java.io.*;import java.util.concurrent.CopyOnWriteArrayList;import org.json.*;
 /** Reads a narrow, same-signature metadata provider. No account or playback access. */
 final class LocalBilibiliWidget {
- private static final String DIRECT="dev.pro8.bili.widget",BRIDGE="io.github.wegooo_cell.homeview.bili_bridge",BRIDGE_CERT="47093be42e10de68eef68ac0a6c4621c2b6c9c765fce440f95fcb8cba64b7104";
+ private static final String DIRECT="dev.pro8.bili.widget",BRIDGE="io.github.kenny.homeview.bili_bridge",BRIDGE_CERT="47093be42e10de68eef68ac0a6c4621c2b6c9c765fce440f95fcb8cba64b7104";
  private final Context context;private String observed="";private long stamp;private String coverUri="";private byte[] cover;
  private final CopyOnWriteArrayList<Runnable> listeners=new CopyOnWriteArrayList<>();
  LocalBilibiliWidget(Context context){this.context=context.getApplicationContext();}

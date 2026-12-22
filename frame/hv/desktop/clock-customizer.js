@@ -3,7 +3,7 @@
   'use strict';
   var KEY='homeview:clock-numerals:v1',LEGACY='homeview-design:numerals:v1',ASSETS='/frame/hv/desktop/assets/',Q=new URLSearchParams(location.search);
   var styles=[['minimal','简约'],['full','经典'],['ticks','刻度'],['quarters','数字']];
-  var colors=[['blue','晴蓝','#6899d4','#050909','#fff4d9'],['green','薄荷','#9ab9a2','#244433','#f8f3e8'],['orange','珊瑚','#df8868','#602d21','#fff5e5'],['yellow','麦黄','#dbc479','#544421','#fff9e8'],['pink','浅粉','#d6adb9','#633d4e','#fff4ec'],['graphite','石墨','#4d535e','#171b23','#f5f3ec']];
+  var colors=[['blue','晴蓝','#6899d4','#1b4f82','#fff4d9'],['green','薄荷','#9ab9a2','#2f7a4d','#f8f3e8'],['orange','珊瑚','#df8868','#a03c17','#fff5e5'],['yellow','麦黄','#dbc479','#8a6414','#fff9e8'],['pink','浅粉','#d6adb9','#9c4a68','#fff4ec'],['graphite','石墨','#4d535e','#e8e8ec','#f5f3ec']];
   var fonts=[['rounded','默认','"HV Clock PingFang","HV PingFang SC",sans-serif',200],['system','标准','"HV Clock PingFang","HV PingFang SC",sans-serif',400],['light','纤细','"HV Clock PingFang","HV PingFang SC",sans-serif',100]];
   var handNames=[['classic','经典'],['slim','纤细'],['bold','实心']];
   var layer=null,preview=null,draft=null,tab='style',focusBefore=null,timer=null,opened=false,onCloseCallback=null;
@@ -26,31 +26,51 @@
     var date=svg('text',{'class':'num-date'});dial.appendChild(date);
     var center=svg('g',{transform:'translate(100 100)','class':'num-hands'});
     ['hour','minute','second'].forEach(function(name){var rot=svg('g',{'class':'num-'+name});if(name!=='second')rot.appendChild(svg('line',{'class':'num-hand-stem',x1:0,y1:0,x2:0,y2:-25,'stroke-linecap':'round'}));var shape=svg('line',{'class':name==='second'?'num-hand-line':'num-hand-body',x1:0,y1:name==='second'?13:-21,x2:0,y2:-50,'stroke-linecap':'round'});rot.appendChild(shape);center.appendChild(rot);});
-    center.appendChild(svg('circle',{'class':'num-hub',cx:0,cy:0,r:2.95}));center.appendChild(svg('circle',{'class':'num-pin',cx:0,cy:0,r:1}));dial.appendChild(center);root.appendChild(dial);
+    center.appendChild(svg('circle',{'class':'num-hub',cx:0,cy:0,r:2.95}));center.appendChild(svg('circle',{'class':'num-pin',cx:0,cy:0,r:1}));center.appendChild(center.querySelector('.num-second'));dial.appendChild(center);root.appendChild(dial);
     apply(root,cfg,true);root.tick=function(){tick(root);};root.fast=true;tick(root);return root;
   }
   function apply(root,cfg,initial){
     root._numConfig=copy(cfg);var col=item(colors,cfg.color),font=item(fonts,cfg.font),mono=root._numThumb,ink=mono?'#b9b9bd':col[3],hands=mono?'#eee':col[4];
-    root.style.backgroundColor=mono?'#171719':col[2];root.setAttribute('data-numerals-style',cfg.style);root.setAttribute('data-numerals-color',cfg.color);root.setAttribute('data-numerals-font',cfg.font);root.setAttribute('data-numerals-hands',cfg.hands);
+    var quarters=cfg.style==='quarters';root.style.backgroundColor=mono?(quarters?'#26262b':'#171719'):col[2];var dial=root.querySelector('.nm');dial.style.backgroundColor='transparent';
+    /* Full-bleed: paint the page (and the desktop parent, when embedded in
+       its iframe) the same colour so the scale letterbox bars disappear and
+       the colour truly fills the screen. Only the live standby face does
+       this; editor/gallery previews must not repaint the page. */
+    if(!mono&&root.classList.contains('f-num'))paintPage(col[2]);root.setAttribute('data-numerals-style',cfg.style);root.setAttribute('data-numerals-color',cfg.color);root.setAttribute('data-numerals-font',cfg.font);root.setAttribute('data-numerals-hands',cfg.hands);
     var digits=root.querySelectorAll('.num-digit');
     for(var i=0;i<digits.length;i++){
       var n=+(digits[i].getAttribute('data-number')),angle=n*Math.PI/6,quarter=n%3===0,r=cfg.style==='ticks'?68:80,x=100+Math.sin(angle)*r,y=100-Math.cos(angle)*r,size=cfg.style==='ticks'?21.5:25.2,visible=cfg.style!=='minimal';
-      if(cfg.style==='quarters'){visible=quarter;size=116;r=65;x=100+Math.sin(angle)*r;y=104;if(n===12){x=85.5;y=52;}if(n===6){x=98;y=153;}if(n===12)x=89.5;if(n===3)x+=.2;y+=.8;}
-      digits[i].style.transform='translate('+x.toFixed(3)+'px,'+y.toFixed(3)+'px)';digits[i].style.opacity=visible?'1':'0';digits[i].querySelector('.num-digit-size').style.transform='scale('+((size/64)*(cfg.style==='quarters'?(n===3?.92:n===6||n===9?1.058:1):1)).toFixed(5)+','+((size/64)*(cfg.style==='quarters'?.98:1)).toFixed(5)+')';
-      var text=digits[i].querySelector('text');text.style.fill=ink;text.style.fontFamily=font[2];text.style.fontWeight=font[3];text.style.stroke=cfg.font==='rounded'?ink:'none';text.style.strokeWidth=cfg.font==='rounded'?'.16':'0';text.style.strokeLinejoin='round';
-      /* PingFang uses tabular advances. Set only the large 12 explicitly so 1 never collides with 9. */
-      if(n===12){if(cfg.style==='quarters'){text.style.letterSpacing='0';if(!text.querySelector('tspan')){text.textContent='';var one=svg('tspan',{x:-9.6,textLength:43,lengthAdjust:'spacingAndGlyphs'}),two=svg('tspan',{x:10.9,textLength:37.6,lengthAdjust:'spacingAndGlyphs'});one.textContent='1';two.textContent='2';text.appendChild(one);text.appendChild(two);}}else{text.style.letterSpacing='';if(text.querySelector('tspan'))text.textContent='12';}}
+      /* Quarters: glyphs ~59 units tall (size 84) with centres 66+ from dial
+         centre, so 12/3/6/9 stay large but never touch each other. The old
+         size 116 at r=65 overlapped by ~30 units (digits sticking together). */
+      /* Apple ANALOG proportions on a full-bleed colour background:
+         glyph height ~32% of dial, centres ~28.5% from dial centre,
+         margins so digits breathe and never touch the screen edges. */
+      if(cfg.style==='quarters'){visible=quarter;size=88;x=100;y=100;if(n===12)y=42;if(n===6)y=150;if(n===3)x=160;if(n===9)x=40;}
+      digits[i].style.transform='translate('+x.toFixed(3)+'px,'+y.toFixed(3)+'px)';digits[i].style.opacity=visible?'1':'0';digits[i].querySelector('.num-digit-size').style.transform='scale('+(size/64).toFixed(5)+','+(size/64).toFixed(5)+')';
+      var text=digits[i].querySelector('text');text.style.fill=ink;text.style.fontFamily=font[2];text.style.fontWeight=cfg.style==='quarters'&&cfg.font!=='system'?100:font[3];text.style.stroke=cfg.font==='rounded'&&cfg.style!=='quarters'?ink:'none';text.style.strokeWidth=cfg.font==='rounded'&&cfg.style!=='quarters'?'.16':'0';text.style.strokeLinejoin='round';
+      /* Quarters 12: place 1 and 2 as separate centred glyphs with a clear
+         gap between them (Apple reference). The old textLength stretch
+         widened the 1 until its foot merged into the 2's baseline. */
+      if(n===12){if(cfg.style==='quarters'){text.style.letterSpacing='0';if(!text.querySelector('tspan')){text.textContent='';var one=svg('tspan',{x:-16,'text-anchor':'middle'}),two=svg('tspan',{x:14,'text-anchor':'middle'});one.textContent='1';two.textContent='2';text.appendChild(one);text.appendChild(two);}}else{text.style.letterSpacing='';if(text.querySelector('tspan'))text.textContent='12';}}
     }
     var ticks=root.querySelectorAll('.num-tick-grow');
     for(var j=0;j<ticks.length;j++){var major=j%5===0,on=cfg.style==='ticks'||cfg.style==='minimal'&&major;ticks[j].style.transform='scaleY('+(on?1:0)+')';ticks[j].style.opacity=on?(major?'1':'.6'):'0';ticks[j].querySelector('line').style.stroke=ink;}
-    var date=root.querySelector('.num-date'),corner=cfg.style==='quarters'||cfg.style==='minimal';date.setAttribute('text-anchor',corner?'start':'middle');date.style.transform=corner?'translate(-48px,190px)':'translate(100px,62px)';date.style.fill=ink;
+    var date=root.querySelector('.num-date'),corner=cfg.style==='quarters'||cfg.style==='minimal';date.setAttribute('text-anchor',corner?'start':'middle');date.style.transform=cfg.style==='quarters'?'translate(-58px,188px)':corner?'translate(-48px,190px)':'translate(100px,62px)';date.style.fontSize=cfg.style==='quarters'?'8.5px':'';date.style.fill=ink;
     var hour=root.querySelector('.num-hour .num-hand-body'),minute=root.querySelector('.num-minute .num-hand-body'),second=root.querySelector('.num-second line'),thin=cfg.hands==='slim',bold=cfg.hands==='bold';
-    hour.setAttribute('y1',bold?-4:thin?-18:-21);hour.setAttribute('y2',-46);minute.setAttribute('y1',bold?-4:thin?-18:-21);minute.setAttribute('y2',-82);
-    hour.style.stroke=minute.style.stroke=thin?'#fff':hands;hour.setAttribute('stroke-width',thin?3.3:bold?8.5:7.2);minute.setAttribute('stroke-width',thin?2.5:bold?7.4:7.2);
-    var stems=root.querySelectorAll('.num-hand-stem');for(var s=0;s<stems.length;s++){stems[s].style.stroke='#fffdf4';stems[s].setAttribute('stroke-width',thin?.75:1.15);}
-    second.style.stroke='#fffdf4';second.setAttribute('stroke-width',.7);second.style.opacity=bold?'0':'.94';
-    var hub=root.querySelector('.num-hub');hub.style.fill='#fffdf4';root.querySelector('.num-pin').style.fill=mono?'#171719':col[2];
+    hour.setAttribute('y1',quarters?-17:bold?-4:thin?-18:-21);hour.setAttribute('y2',quarters?-45:-46);minute.setAttribute('y1',quarters?-21:bold?-4:thin?-18:-21);minute.setAttribute('y2',quarters?-66:-82);
+    hour.style.stroke=minute.style.stroke=quarters||thin?'#fff':hands;hour.setAttribute('stroke-width',quarters?(thin?3.6:bold?8:5.6):thin?3.3:bold?8.5:7.2);minute.setAttribute('stroke-width',quarters?(thin?3:bold?7.2:5.6):thin?2.5:bold?7.4:7.2);
+    var stems=root.querySelectorAll('.num-hand-stem');for(var s=0;s<stems.length;s++){stems[s].style.stroke=quarters?'#fff':'#fffdf4';stems[s].setAttribute('stroke-width',quarters?(thin?1.2:bold?2.2:1.7):thin?.75:1.15);stems[s].style.opacity='1';}
+    second.setAttribute('y1',quarters?12:13);second.setAttribute('y2',quarters?-80:-50);
+    second.style.stroke=quarters?ink:'#fffdf4';second.setAttribute('stroke-width',quarters?.7:.7);second.style.opacity=bold?'0':'.94';
+    var hub=root.querySelector('.num-hub');hub.style.fill='#fff';hub.setAttribute('r',quarters?3.4:2.95);
+    var pin=root.querySelector('.num-pin');pin.setAttribute('r',quarters?2.1:1);
+    if(quarters){pin.style.fill='none';pin.style.stroke=ink;pin.setAttribute('stroke-width',1.1);}else{pin.style.fill=mono?'#171719':col[2];pin.style.stroke='none';pin.setAttribute('stroke-width',0);}
     if(initial){root.classList.add('num-initial');var nodes=root.querySelectorAll('.num-digit,.num-digit-size,.num-tick-grow,.num-date');for(var k=0;k<nodes.length;k++)nodes[k].style.transition='none';requestAnimationFrame(function(){for(var z=0;z<nodes.length;z++)nodes[z].style.transition='';root.classList.remove('num-initial');});}
+  }
+  function paintPage(color){
+    document.documentElement.style.background=color;if(document.body)document.body.style.background=color;
+    try{if(parent!==window){parent.document.documentElement.style.background=color;if(parent.document.body)parent.document.body.style.background=color;}}catch(ignore){}
   }
   function tick(root){
     var now=HV.now(),t=HV.local(now),h=t.h%12,m=t.mi,s=t.s+now.getMilliseconds()/1000;root.querySelector('.num-hour').style.transform='rotate('+(h*30+m/2+s/120)+'deg)';root.querySelector('.num-minute').style.transform='rotate('+(m*6+s/10)+'deg)';
@@ -96,5 +116,5 @@
   window.addEventListener('storage',function(e){if(e.key===KEY||e.key===LEGACY)refresh();});
   /* Wait once before mounting clocks: canvas atlases must never cache a fallback glyph. */
   var ready=document.fonts&&document.fonts.load?Promise.all([document.fonts.load('200 64px "HV Clock PingFang"','0123456789'),document.fonts.load('100 64px "HV Clock PingFang"','0123456789'),document.fonts.load('400 116px "HV PingFang SC"','0123456789')]).then(function(){return true;},function(){return false;}):Promise.resolve(false);
-  window.HVNumerals={ready:ready,mount:function(root){return build(root,read(),false);},open:open,close:close,isOpen:function(){return opened;}};
+  window.HVNumerals={ready:ready,paintPage:paintPage,refreshPage:refresh,mount:function(root){return build(root,read(),false);},open:open,close:close,isOpen:function(){return opened;}};
 })();

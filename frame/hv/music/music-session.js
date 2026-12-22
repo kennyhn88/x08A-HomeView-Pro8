@@ -3,7 +3,7 @@
 var KEY='homeview:music-last-session:v1',POS=KEY+':position',PLAYED=KEY+':played',LIMIT=80;
 function text(v,n){return typeof v==='string'?v.slice(0,n):'';}
 function id(v){return /^[0-9]{1,20}$/.test(String(v||''))?String(v):'';}
-function clean(t){if(!t||!id(t.id)||t.unavailable)return null;var art=text(t.art,512);return {id:id(t.id),title:text(t.title,200),artist:text(t.artist,160),album:text(t.album,160),artistId:id(t.artistId),artistName:text(t.artistName,160),art:/^https?:\/\/[a-z0-9.-]+\.music\.126\.net\//i.test(art)?art:'',duration:isFinite(+t.duration)?Math.max(0,Math.min(86400,+t.duration)):0};}
+function clean(t){if(!t||!id(t.id)||t.unavailable)return null;var art=text(t.art,512);return {id:id(t.id),title:text(t.title,200),artist:text(t.artist,160),album:text(t.album,160),artistId:id(t.artistId),artistName:text(t.artistName,160),albumId:id(t.albumId),art:/^https?:\/\/[a-z0-9.-]+\.music\.126\.net\//i.test(art)?art:'',duration:isFinite(+t.duration)?Math.max(0,Math.min(86400,+t.duration)):0};}
 function Session(storage){
  this.clear=function(){try{storage.removeItem(KEY);storage.removeItem(POS);}catch(ignore){}};
  this.save=function(account,track,queue,owner){try{

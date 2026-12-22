@@ -22,7 +22,7 @@ final class LocalAppearance {
         file=new AtomicFile(new File(c.getFilesDir(),"app-appearance-"+scope+".json"));album=a;independent=true;if(scope.equals("lounge"))backgroundDefault="#000000";
     }
     JSONObject state()throws Exception{synchronized(album){
-        JSONObject data=independent?NetEaseClient.obj("t","color","c",backgroundDefault):NetEaseClient.obj("t","builtin","id","blue");
+        JSONObject data=independent?NetEaseClient.obj("t","color","c",backgroundDefault):NetEaseClient.obj("t","builtin","id","dunes-light");
         try(InputStream in=file.openRead()){data=validate(new JSONObject(new String(NetEaseClient.read(in,1300000),"UTF-8")));}catch(Exception ignored){}
         if(data.optString("t").equals("album"))data.put("revision",album.revision(data.optString("id")));
         return NetEaseClient.obj("ok",true,"wallpaper",data);
@@ -33,7 +33,8 @@ final class LocalAppearance {
     }}
     private JSONObject validate(JSONObject b)throws Exception{
         String kind=b.optString("t"),id=b.optString("id"),name=b.optString("name","相册壁纸");if(name.length()>60)name=name.substring(0,60);
-        if(kind.equals("builtin")&&(id.equals("blue")||id.equals("violet")))return NetEaseClient.obj("t",kind,"id",id);
+        if(kind.equals("builtin")&&(id.equals("blue")||id.equals("violet")))return NetEaseClient.obj("t",kind,"id","dunes-light");
+        if(kind.equals("builtin")&&(id.equals("dunes-light")||id.equals("dunes-dark")))return NetEaseClient.obj("t",kind,"id",id);
         if(kind.equals("auto")&&!independent)return NetEaseClient.obj("t",kind);
         if(kind.equals("color")&&b.optString("c").matches("#[0-9a-fA-F]{6}"))return NetEaseClient.obj("t",kind,"c",b.getString("c"));
         if(kind.equals("album")&&id.matches("import-[0-9a-f]{16}")&&album.contains(id))return NetEaseClient.obj("t",kind,"id",id,"name",name);
