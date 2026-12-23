@@ -120,7 +120,7 @@
   }
 
   var ctx = null, menuEl = null, itemEl = null, videoMenuEl = null, overlay = null, video = null, canvas = null, canvasCtx = null, drawRaf = 0, whiteStreak = 0, lastSampleAt = 0;
-  var state = { trackKey: '', status: 'idle', result: null, active: false, offset: 0, seq: 0, controls: true, retries: 0, lastPlayTry: 0, lastProgressAt: 0, lastVideoTime: -1, recovering: false, userPaused: false, wasPlaying: false, entryPosition: 0, seekTo: -1, started: false, pendingHit: null, advancing: false, keepControlsHidden: false };
+  var state = { trackKey: '', status: 'idle', result: null, active: false, offset: 0, seq: 0, controls: true, retries: 0, lastPlayTry: 0, lastProgressAt: 0, lastVideoTime: -1, recovering: false, userPaused: false, wasPlaying: false, entryPosition: 0, seekTo: -1, started: false, pendingHit: null, advancing: false, keepControlsHidden: false, tvMode: true, tvControls: false };
   var cache = {}, cookie = '', cookiePromise = null, wbiKeys = null, syncTimer = 0;
   var aspectModes = ['完整', '填充', '9:16'], aspectIndex = 0;
   var controlsTimer = 0, switchSeq = 0;
@@ -555,7 +555,30 @@
     overlay = document.createElement('div');
     overlay.className = 'cm-bili-video';
     overlay.hidden = true;
-    overlay.innerHTML = '<canvas class="cm-bili-canvas"></canvas><video playsinline disablepictureinpicture preload="none"></video>' +
+    /* v285 retro-TV entry view (Kenny): 2000x1200 frame image with a
+       transparent screen hole (measured x535-1475, y170-873) over the
+       video; physical buttons below the screen are the controls.
+       Fullscreen button switches to the existing fullscreen view. */
+    overlay.innerHTML = '<div class="cm-bili-stage"><canvas class="cm-bili-canvas"></canvas><video playsinline disablepictureinpicture preload="none"></video>' +
+      '<div class="cm-bili-tv"><img class="cm-bili-tv-img" src="/frame/hv/music/retro-tv.webp?v=289" alt="" draggable="false">' +
+      '<div class="cm-bili-tv-fx" aria-hidden="true">' +
+      '<i class="cm-bili-tv-glow" style="left:99.65%;top:5.92%;animation-duration:2.63s;animation-delay:-.41s;animation-timing-function:cubic-bezier(.42,.03,.58,.97);--tv-o-min:.18;--tv-o-max:.92;--tv-s-min:.66;--tv-s-max:1.14"></i>' +
+      '<i class="cm-bili-tv-glow" style="left:92.8%;top:32.75%;animation-duration:5.87s;animation-delay:-3.92s;animation-timing-function:cubic-bezier(.31,.12,.69,.88);--tv-o-min:.34;--tv-o-max:1;--tv-s-min:.8;--tv-s-max:1.28"></i>' +
+      '<i class="cm-bili-tv-glow" style="left:99.75%;top:45.25%;animation-duration:8.41s;animation-delay:-6.17s;animation-timing-function:cubic-bezier(.48,.02,.52,.98);--tv-o-min:.22;--tv-o-mid:.62;--tv-o-max:.88;--tv-s-min:.7;--tv-s-max:1.18"></i>' +
+      '<i class="cm-bili-tv-glow" style="left:93.25%;top:51.5%;animation-duration:3.71s;animation-delay:-2.26s;animation-timing-function:cubic-bezier(.36,.08,.64,.92);--tv-o-min:.42;--tv-o-max:.96;--tv-s-min:.86;--tv-s-mid:1.08;--tv-s-max:1.24"></i>' +
+      '<i class="cm-bili-tv-glow" style="left:98.5%;top:61.83%;animation-duration:6.93s;animation-delay:-1.08s;animation-timing-function:cubic-bezier(.27,.16,.73,.84);--tv-o-min:.15;--tv-o-mid:.7;--tv-o-max:1;--tv-s-min:.62;--tv-s-max:1.32"></i>' +
+      '<i class="cm-bili-tv-candle"></i><i class="cm-bili-tv-led"></i></div>' +
+      '<div class="cm-bili-tv-label"><span class="cm-bili-tv-label-text"></span></div>' +
+      '<div class="cm-bili-tv-tape cm-bili-tv-tape-1" aria-hidden="true"></div>' +
+      '<div class="cm-bili-tv-tape cm-bili-tv-tape-2" aria-hidden="true"></div>' +
+      '<div class="cm-bili-tv-tape cm-bili-tv-tape-3" aria-hidden="true"></div>' +
+      '<button type="button" class="cm-bili-tv-btn cm-bili-tv-tapes" data-tv="library" aria-label="播放列表" style="left:4%;top:80.5%;width:19.5%;height:15.5%"></button>' +
+      '<button type="button" class="cm-bili-tv-btn" data-tv="prev" aria-label="上一首" style="left:39.95%;width:3.65%"></button>' +
+      '<button type="button" class="cm-bili-tv-btn" data-tv="play" aria-label="播放" style="left:43.6%;width:3.75%"></button>' +
+      '<button type="button" class="cm-bili-tv-btn" data-tv="stop" aria-label="停止视频" style="left:47.35%;width:3.85%"></button>' +
+      '<button type="button" class="cm-bili-tv-btn" data-tv="next" aria-label="下一首" style="left:51.2%;width:3.85%"></button>' +
+      '<button type="button" class="cm-bili-tv-btn" data-tv="pause" aria-label="暂停" style="left:55.05%;width:3.8%"></button>' +
+      '<button type="button" class="cm-bili-tv-btn" data-tv="fullscreen" aria-label="全屏播放" style="left:59.9%;width:3.65%"></button></div></div>' +
       '<button type="button" class="cm-bili-center-play" aria-label="暂停" hidden>' +
       '<svg class="cm-bili-icon-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>' +
       '<svg class="cm-bili-icon-pause" viewBox="0 0 24 24"><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z" fill="currentColor"/></svg></button>' +
@@ -570,6 +593,7 @@
       '<span class="cm-bili-spacer"></span>' +
       '<button type="button" class="cm-bili-pill cm-bili-choose">选择视频</button>' +
       '<button type="button" class="cm-bili-round cm-bili-retry" aria-label="重试"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 3v4h-4"/></svg></button>' +
+      '<button type="button" class="cm-bili-round cm-bili-tv-return" aria-label="回到电视界面"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 3.5 9 9M9 5.2V9H5.2M20.5 3.5 15 9M15 5.2V9h3.8M3.5 20.5 9 15M9 18.8V15H5.2M20.5 20.5 15 15M15 18.8V15h3.8"/></svg></button>' +
       '<button type="button" class="cm-bili-round cm-bili-close" aria-label="关闭视频">×</button></div>' +
       '<div class="cm-bili-progress" role="slider" aria-label="视频进度">' +
       '<span class="cm-bili-progress-now">0:00</span>' +
@@ -590,6 +614,21 @@
     canvasCtx = canvas.getContext('2d');
     overlay.querySelector('.cm-bili-close').addEventListener('click', function (e) {
       e.stopPropagation(); stopVideo();
+    });
+    overlay.querySelector('.cm-bili-tv-return').addEventListener('click', function (e) {
+      e.stopPropagation(); setTvMode(true); paintTvLabel();
+    });
+    var tvBtns = overlay.querySelectorAll('.cm-bili-tv-btn');
+    for (var ti = 0; ti < tvBtns.length; ti++) tvBtns[ti].addEventListener('click', function (e) {
+      e.stopPropagation();
+      var act = this.getAttribute('data-tv');
+      if (act === 'prev') skipVideo(-1);
+      else if (act === 'next') skipVideo(1);
+      else if (act === 'play') { if (state.active && overlay.querySelector('.cm-bili-loading').hidden) { state.userPaused = false; state.lastPlayTry = 0; tryPlay(); paintPlayState(); } }
+      else if (act === 'pause') { if (state.active && video) { state.userPaused = true; video.pause(); paintPlayState(); } }
+      else if (act === 'stop') stopVideo();
+      else if (act === 'fullscreen') setTvMode(false);
+      else if (act === 'library') { showControls(false); if (ctx.openLibrary) ctx.openLibrary(true); }
     });
     overlay.querySelector('.cm-bili-retry').addEventListener('click', function (e) {
       e.stopPropagation(); retryVideo();
@@ -618,8 +657,27 @@
       e.stopPropagation(); skipVideo(1);
     });
     bindProgress();
+    window.addEventListener('resize', fitStage);
     overlay.addEventListener('click', function (e) {
       var list = overlay.querySelector('.cm-bili-list');
+      if (state.tvMode) {
+        /* v288: tap on the TV screen (the green-box hole) toggles
+           the arrow-marked subset of the fullscreen controls,
+           confined to the hole; title pill / bottom transport /
+           aspect pill stay hidden in TV mode. */
+        if (list && !list.hidden) {
+          if (!(e.target.closest && e.target.closest('.cm-bili-list'))) list.hidden = true;
+          showControls(true, true); return;
+        }
+        if (e.target.closest && e.target.closest('.cm-bili-bar,.cm-bili-loading,.cm-bili-progress,.cm-bili-center-play')) { showControls(true, true); return; }
+        var stage = overlay.querySelector('.cm-bili-stage');
+        var r = stage && stage.getBoundingClientRect();
+        var inHole = r && e.clientX >= r.left + r.width * 0.2675 && e.clientX <= r.left + r.width * 0.7375 &&
+          e.clientY >= r.top + r.height * 0.14167 && e.clientY <= r.top + r.height * 0.7275;
+        if (inHole && !(state.tvControls && !state.userPaused)) showControls(true, true);
+        else showControls(false);
+        return;
+      }
       if (list && !list.hidden) {
         if (!(e.target.closest && e.target.closest('.cm-bili-list'))) list.hidden = true;
         showControls(true, true); return;
@@ -650,6 +708,76 @@
     video.addEventListener('error', function () { if (state.active) recoverVideo('error'); });
   }
 
+  /* v286: cassette-slot label "artist·title" in the button-icon
+     white; marquee-scrolls only when it overflows the slot. */
+  var tvLabelText = '';
+  var tvTapeText = '';
+  function paintTvLabel() {
+    if (!overlay || !ctx) return;
+    var box = overlay.querySelector('.cm-bili-tv-label');
+    var span = overlay.querySelector('.cm-bili-tv-label-text');
+    if (!box || !span) return;
+    var track = ctx.selected() || {};
+    /* v291: tape spines (Kenny): tape1 current title, tape2 next
+       artist, tape3 next title; printed, truncated, no scroll.
+       syncNow repaints, so track/queue changes update them. */
+    var next = null;
+    try { next = ctx.nextTrack ? ctx.nextTrack() : null; } catch (ignore) {}
+    var tapes = [track.title || '', next ? (next.artist || '') : '', next ? (next.title || '') : ''];
+    var tapeKey = tapes.join('\u0001');
+    if (tapeKey !== tvTapeText) {
+      tvTapeText = tapeKey;
+      for (var ti2 = 0; ti2 < 3; ti2++) {
+        var tapeEl = overlay.querySelector('.cm-bili-tv-tape-' + (ti2 + 1));
+        if (tapeEl) tapeEl.textContent = tapes[ti2];
+      }
+    }
+    var text = track.artist && track.title ? track.artist + '·' + track.title : (track.title || track.artist || '');
+    if (text === tvLabelText && span.textContent) return;
+    tvLabelText = text;
+    box.classList.remove('scrolling');
+    span.style.animationDuration = '';
+    span.textContent = text;
+    if (!text) return;
+    /* Measure after layout; duplicate once for a seamless loop. */
+    requestAnimationFrame(function () {
+      if (tvLabelText !== text || !box.clientWidth) return;
+      if (span.scrollWidth > box.clientWidth) {
+        span.textContent = text + '\u3000\u3000' + text + '\u3000\u3000';
+        box.classList.add('scrolling');
+        span.style.animationDuration = Math.max(6, span.scrollWidth / 90) + 's';
+      }
+    });
+  }
+  function fitStage() {
+    if (!overlay) return;
+    var stage = overlay.querySelector('.cm-bili-stage');
+    if (!stage) return;
+    var ow = overlay.clientWidth, oh = overlay.clientHeight;
+    if (!ow || !oh) return;
+    var w = state.tvMode ? Math.min(ow, oh * 2000 / 1200) : ow;
+    var h = state.tvMode ? w * 1200 / 2000 : oh;
+    stage.style.width = state.tvMode ? w + 'px' : '100%';
+    stage.style.height = state.tvMode ? h + 'px' : '100%';
+    if (state.tvMode) stage.style.fontSize = (h / 40) + 'px';
+    /* v288: screen-hole rect in overlay px, for confining the
+       tap-to-show controls to the TV screen at any aspect. */
+    var sl = (ow - w) / 2, st = (oh - h) / 2;
+    overlay.style.setProperty('--tv-hole-l', (sl + w * 0.2675) + 'px');
+    overlay.style.setProperty('--tv-hole-t', (st + h * 0.14167) + 'px');
+    overlay.style.setProperty('--tv-hole-w', (w * 0.47) + 'px');
+    overlay.style.setProperty('--tv-hole-h', (h * 0.58583) + 'px');
+  }
+  function setTvMode(on) {
+    state.tvMode = !!on;
+    state.tvControls = false;
+    if (overlay) {
+      overlay.classList.toggle('tv-mode', state.tvMode);
+      overlay.classList.remove('tv-controls');
+    }
+    fitStage();
+    if (!state.tvMode) showControls(true, true); else paintTvLabel();
+  }
   function fmtTime(sec) {
     if (!isFinite(sec) || sec < 0) sec = 0;
     sec = Math.floor(sec);
@@ -800,7 +928,15 @@
     if (user) state.keepControlsHidden = false;
     else if (on && state.keepControlsHidden) on = false;
     state.controls = on;
-    if (overlay) overlay.classList.toggle('controls-off', !on);
+    /* v288: TV overlay controls appear only on user taps (or stay
+       while already up, e.g. retry/switch); internal showControls
+       on enter/load must not pop them over the clean TV view.
+       The same 3.5s timer below auto-hides them. */
+    if (state.tvMode) state.tvControls = !!(on && (user || state.tvControls));
+    if (overlay) {
+      overlay.classList.toggle('controls-off', !on);
+      overlay.classList.toggle('tv-controls', !!(state.tvMode && state.tvControls));
+    }
     /* Centre button hidden-attr is keyed to state.controls in
        paintPlayState, but the sync loop only repainted while
        paused: after auto-hide, re-showing controls left the centre
@@ -987,6 +1123,7 @@
     var key = track.id + '|' + track.title + '|' + track.artist;
     if (key !== state.trackKey) { state.trackKey = key; state.status = 'idle'; state.result = null; }
     state.active = true;
+    setTvMode(true);
     state.started = false; state.lastProgressAt = Date.now(); state.retries = 0; state.recovering = false;
     if (ctx.onVideoActive) ctx.onVideoActive(true);
     state.userPaused = false;
@@ -1272,6 +1409,7 @@
     // Player re-renders rewrite app.innerHTML and wipe the overlay node;
     // re-attach or the video vanishes/pauses mid-playback.
     if (overlay.parentNode !== ctx.app) { ensureAttached(); tryPlay(); }
+    if (state.tvMode) { fitStage(); paintTvLabel(); }
     paintProgress();
     if (!overlay.querySelector('.cm-bili-loading').hidden)
       overlay.querySelector('.cm-bili-loading-text b').textContent = loadingLyric(track);
@@ -1323,6 +1461,9 @@
       return false;
     },
     preload: preload,
+    /* v283: Muse music.play_mv - enter fullscreen MV for selected track. */
+    play: function () { if (!ctx || !ctx.selected()) return false; enterVideo(); return true; },
+    isActive: function () { return !!state.active; },
     _enterVideo: enterVideo, _videoEnded: videoEnded, _skipVideo: skipVideo, _showControls: showControls,
     _state: state, _md5: md5, _pickBest: pickBest, _parseDuration: parseDuration, _cleanTitle: cleanTitle, _scoreList: scoreList
   };

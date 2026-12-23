@@ -58,7 +58,7 @@ public final class ReturnOverlayService extends Service {
         notifications.createNotificationChannel(new NotificationChannel(
             CHANNEL, "返回 HomeView", NotificationManager.IMPORTANCE_LOW));
         Intent home = HomeActivity.homeIntent(this);
-        PendingIntent action = PendingIntent.getActivity(this, 0, home, PendingIntent.FLAG_UPDATE_CURRENT);
+        PendingIntent action = PendingIntent.getActivity(this, 0, home, PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
         Notification notification = new Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_menu_revert)
             .setContentTitle("HomeView 正在运行")
@@ -66,7 +66,7 @@ public final class ReturnOverlayService extends Service {
             .setContentIntent(action)
             .setOngoing(true)
             .build();
-        startForeground(41, notification);
+        Fgs.start(this, 41, notification, Fgs.SPECIAL_USE);
         if (!receiverRegistered) {
             IntentFilter events = new IntentFilter(Intent.ACTION_SCREEN_ON);
             events.addAction(Intent.ACTION_SCREEN_OFF);
@@ -74,7 +74,7 @@ public final class ReturnOverlayService extends Service {
             // A desktop switch can keep the UI thread busy. Receive both presses
             // on one independent queue so rendering does not stretch their interval.
             keyThread=new android.os.HandlerThread("HomeViewHomeKeys");keyThread.start();
-            registerReceiver(screenReceiver, events, null, new Handler(keyThread.getLooper()));
+            if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(screenReceiver, events, null, new Handler(keyThread.getLooper()), 4); else registerReceiver(screenReceiver, events, null, new Handler(keyThread.getLooper()));
             receiverRegistered = true;
         }
         if (intent != null && intent.getBooleanExtra("show_overlay", false)) showButton();

@@ -655,3 +655,96 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden}
 .cm-bili-video.is-loading .cm-bili-transport{display:none}
 .cloud-music .cm-bili-center-play{background:rgba(10,12,18,.72);border:1px solid rgba(255,255,255,.35);box-shadow:0 4px 18px rgba(0,0,0,.45)}
 .cloud-music .cm-bili-center-play:active{background:rgba(10,14,22,.82);border:1px solid rgba(255,255,255,.35);box-shadow:0 4px 18px rgba(0,0,0,.45)}
+
+/* v285 retro-TV MV entry view: stage keeps the 2000x1200 frame
+   aspect centred; video/canvas sit under the transparent screen
+   hole (x535-1475, y170-873 measured from the source image),
+   cover-cropped left/right. Physical buttons are hit areas.
+   v286: hit areas fully invisible (the global .cloud-music glass
+   button style painted white boxes over the physical keys - outrank
+   it explicitly, no press mask either); cassette slot (measured
+   x777-1235, y977-1032) shows artist·title in button-icon white,
+   marquee when overflowing; picture nudged down 6px at 2000x1200
+   (top 14.167% -> 14.667%) per Kenny, 1280x720 cover geometry
+   otherwise unchanged. */
+.cm-bili-stage{position:absolute;left:50%;top:50%;width:100%;height:100%;transform:translate(-50%,-50%);z-index:2}
+.cm-bili-tv{display:none}
+.cm-bili-video.tv-mode .cm-bili-tv{display:block;position:absolute;left:0;top:0;width:100%;height:100%}
+.cm-bili-tv-img{position:absolute;left:0;top:0;width:100%;height:100%;display:block;pointer-events:none;-webkit-user-drag:none}
+.cm-bili-video.tv-mode .cm-bili-canvas,.cm-bili-video.tv-mode video{left:26.75%;top:14.667%;width:47%;height:58.583%;margin:0;object-fit:cover;background:#000}
+.cm-bili-video.tv-mode.is-loading .cm-bili-canvas,.cm-bili-video.tv-mode.is-loading video{visibility:hidden}
+.cloud-music .cm-bili-tv-btn{position:absolute;top:87.5%;height:6.2%;padding:0;border:0;background:transparent;box-shadow:none;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:none}
+.cloud-music .cm-bili-tv-btn:active,.cloud-music .cm-bili-tv-btn:focus-visible{border:0;background:transparent;box-shadow:none;outline:none;transform:none;opacity:1}
+.cm-bili-tv-label{position:absolute;left:39.5%;top:82.35%;width:21.5%;height:3.6%;overflow:hidden;display:flex;align-items:center;justify-content:center;pointer-events:none;color:rgba(186,164,158,.8);font-size:.92em;font-weight:500;letter-spacing:.09em;text-shadow:0 1px 1px rgba(0,0,0,.72),0 -1px 0 rgba(255,238,230,.07)}
+.cm-bili-tv-label-text{white-space:nowrap;flex:none}
+.cm-bili-tv-label.scrolling{justify-content:flex-start}
+.cm-bili-tv-label.scrolling .cm-bili-tv-label-text{animation:cm-bili-tv-marquee 10s linear infinite}
+@keyframes cm-bili-tv-marquee{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+/* v291: printed tape-spine text (Kenny) - same warm-grey print
+   texture as the slot label, one line per tape, parallel to each
+   spine (slight -0.8deg perspective), truncated with ellipsis to
+   the full tape spine width (v292, Kenny red boxes), never scrolling.
+   Spines measured on the 2000x1200 frame: tape1 y1000-1055
+   x105-365 (window x255+), tape2 y1055-1105 x85-350 (window
+   x235+), tape3 y1105-1165 x65-335 (window x220+). Slot label
+   font one size up (.78em -> .92em), position unchanged. */
+.cm-bili-tv-tape{position:absolute;height:3.2%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;display:block;line-height:1.95;pointer-events:none;color:rgba(186,164,158,.72);font-size:.66em;font-weight:500;letter-spacing:.08em;text-shadow:0 1px 1px rgba(0,0,0,.72),0 -1px 0 rgba(255,238,230,.07);transform-origin:left center}
+.cm-bili-tv-tape-1{left:5.6%;top:84.1%;width:12.2%;transform:rotate(1.1deg)}
+.cm-bili-tv-tape-2{left:4.6%;top:88.5%;width:12.6%;transform:rotate(1.1deg)}
+.cm-bili-tv-tape-3{left:3.6%;top:93.1%;width:12.9%;transform:rotate(1.5deg)}
+.cm-bili-video.tv-mode .cm-bili-bar,.cm-bili-video.tv-mode .cm-bili-title,.cm-bili-video.tv-mode .cm-bili-aspect,.cm-bili-video.tv-mode .cm-bili-progress,.cm-bili-video.tv-mode .cm-bili-transport,.cm-bili-video.tv-mode .cm-bili-center-play{display:none}
+/* v291: shrink-to-TV icon only in fullscreen; never in TV view tap-controls (Kenny). */
+.cm-bili-video.tv-mode .cm-bili-tv-return{display:none}
+.cm-bili-stage video{position:absolute;left:0;top:0}
+
+/* v288 TV tap controls (Kenny arrows): tapping the TV screen shows
+   only the marked subset - sync pill, choose, retry, shrink-to-TV,
+   close, centre pause, progress bar - confined to the screen hole
+   (--tv-hole-* set by fitStage) and sized off the hole height.
+   Title pill / bottom transport / aspect pill stay hidden.
+   Auto-hide reuses the fullscreen controls timer. */
+.cm-bili-video.tv-mode.tv-controls .cm-bili-bar{display:flex;left:calc(var(--tv-hole-l) + var(--tv-hole-h)*.035);right:calc(100% - var(--tv-hole-l) - var(--tv-hole-w) + var(--tv-hole-h)*.035);top:calc(var(--tv-hole-t) + var(--tv-hole-h)*.035);gap:calc(var(--tv-hole-h)*.022)}
+.cm-bili-video.tv-mode.tv-controls .cm-bili-pill{padding:calc(var(--tv-hole-h)*.022) calc(var(--tv-hole-h)*.042);font-size:calc(var(--tv-hole-h)*.047);min-height:calc(var(--tv-hole-h)*.105);gap:calc(var(--tv-hole-h)*.016)}
+.cm-bili-video.tv-mode.tv-controls .cm-bili-sync i{width:calc(var(--tv-hole-h)*.026);height:calc(var(--tv-hole-h)*.026)}
+.cm-bili-video.tv-mode.tv-controls .cm-bili-round{width:calc(var(--tv-hole-h)*.105);height:calc(var(--tv-hole-h)*.105);font-size:calc(var(--tv-hole-h)*.064)}
+.cm-bili-video.tv-mode.tv-controls .cm-bili-round svg{width:calc(var(--tv-hole-h)*.058);height:calc(var(--tv-hole-h)*.058)}
+.cm-bili-video.tv-mode.tv-controls .cm-bili-progress{display:flex;left:calc(var(--tv-hole-l) + var(--tv-hole-h)*.035);right:calc(100% - var(--tv-hole-l) - var(--tv-hole-w) + var(--tv-hole-h)*.035);bottom:calc(100% - var(--tv-hole-t) - var(--tv-hole-h) + var(--tv-hole-h)*.035);height:calc(var(--tv-hole-h)*.105);padding:0 calc(var(--tv-hole-h)*.04);gap:calc(var(--tv-hole-h)*.03)}
+.cm-bili-video.tv-mode.tv-controls .cm-bili-progress-now,.cm-bili-video.tv-mode.tv-controls .cm-bili-progress-left{min-width:calc(var(--tv-hole-h)*.11);font-size:calc(var(--tv-hole-h)*.042)}
+.cm-bili-video.tv-mode.tv-controls .cm-bili-progress-track{height:calc(var(--tv-hole-h)*.016)}
+.cm-bili-video.tv-mode.tv-controls .cm-bili-progress-knob{width:calc(var(--tv-hole-h)*.05);height:calc(var(--tv-hole-h)*.05);margin:calc(var(--tv-hole-h)*-.025) 0 0 calc(var(--tv-hole-h)*-.025)}
+.cm-bili-video.tv-mode.tv-controls.progress-dragging .cm-bili-progress-track{height:calc(var(--tv-hole-h)*.024)}
+.cm-bili-video.tv-mode.tv-controls.progress-dragging .cm-bili-progress-knob{width:calc(var(--tv-hole-h)*.064);height:calc(var(--tv-hole-h)*.064);margin:calc(var(--tv-hole-h)*-.032) 0 0 calc(var(--tv-hole-h)*-.032)}
+.cm-bili-video.tv-mode.tv-controls .cm-bili-center-play{display:flex;left:calc(var(--tv-hole-l) + var(--tv-hole-w)/2);top:calc(var(--tv-hole-t) + var(--tv-hole-h)/2);width:calc(var(--tv-hole-h)*.24);height:calc(var(--tv-hole-h)*.24);margin:0;transform:translate(-50%,-50%)}
+.cm-bili-video.tv-mode.tv-controls .cm-bili-center-play svg{width:calc(var(--tv-hole-h)*.12);height:calc(var(--tv-hole-h)*.12);margin-left:calc(var(--tv-hole-h)*.016)}
+.cm-bili-video.tv-mode.tv-controls .cm-bili-center-play:not(.is-paused) svg{margin-left:0}
+.cm-bili-video.tv-mode .cm-bili-list{left:calc(var(--tv-hole-l) + var(--tv-hole-h)*.035);right:calc(100% - var(--tv-hole-l) - var(--tv-hole-w) + var(--tv-hole-h)*.035);top:calc(var(--tv-hole-t) + var(--tv-hole-h)*.17);max-height:calc(var(--tv-hole-h)*.72);padding:calc(var(--tv-hole-h)*.02);border-radius:calc(var(--tv-hole-h)*.07)}
+.cm-bili-video.tv-mode .cm-bili-option{padding:calc(var(--tv-hole-h)*.024) calc(var(--tv-hole-h)*.03);border-radius:calc(var(--tv-hole-h)*.045)}
+.cm-bili-video.tv-mode .cm-bili-option b{font-size:calc(var(--tv-hole-h)*.047)}
+.cm-bili-video.tv-mode .cm-bili-option small{font-size:calc(var(--tv-hole-h)*.038)}
+
+/* v290: widely staggered periods/phases/amplitudes so no two lights breathe together (Kenny v289 feedback); slot label nudged down to slot centre. v289 ambient light animation (Kenny arrows): Christmas-tree
+   bulbs breathe with staggered soft glows, the candle flame
+   flickers, the red LED pulses. Positions measured from the
+   2000x1200 frame (tree 1856,393 / 1865,618 / 1970,742 /
+   1995,543 / 1993,71; candle 92,845; LED 741,1091). Pure
+   opacity/transform animations on small screen-blended radial
+   gradients - compositor-only, cheap on the Xiaojingling. */
+.cm-bili-tv-fx{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:hidden}
+.cm-bili-tv-fx i{position:absolute;display:block;pointer-events:none;mix-blend-mode:screen;border-radius:50%}
+.cm-bili-tv-glow{width:2.6em;height:2.6em;margin:-1.3em 0 0 -1.3em;background:radial-gradient(circle,rgba(255,244,214,.95) 0,rgba(255,205,120,.55) 18%,rgba(255,160,60,.22) 42%,rgba(255,140,40,0) 70%);animation:cm-bili-tv-breathe 4s ease-in-out infinite alternate;will-change:opacity,transform}
+@keyframes cm-bili-tv-breathe{from{opacity:var(--tv-o-min,.25);transform:scale(var(--tv-s-min,.72))}55%{opacity:var(--tv-o-mid,.75);transform:scale(var(--tv-s-mid,1.02))}to{opacity:var(--tv-o-max,1);transform:scale(var(--tv-s-max,1.22))}}
+.cm-bili-tv-candle{left:4.6%;top:70.4%;width:4.6em;height:4.6em;margin:-2.3em 0 0 -2.3em;background:radial-gradient(circle,rgba(255,226,170,.75) 0,rgba(255,170,80,.34) 30%,rgba(255,120,40,.12) 55%,rgba(255,110,30,0) 72%);animation:cm-bili-tv-candle-glow 1.93s ease-in-out -0.47s infinite;will-change:opacity,transform}
+.cm-bili-tv-candle:before{content:"";position:absolute;left:50%;top:50%;width:.62em;height:1.65em;margin:-1.05em 0 0 -.31em;border-radius:50% 50% 50% 50%/64% 64% 36% 36%;background:radial-gradient(ellipse at 50% 78%,rgba(255,255,240,.98) 0,rgba(255,224,150,.92) 30%,rgba(255,166,66,.78) 58%,rgba(255,110,30,.28) 82%,rgba(255,90,20,0) 100%);transform-origin:50% 92%;animation:cm-bili-tv-flame 1.21s ease-in-out -0.33s infinite;will-change:transform,opacity}
+.cm-bili-tv-candle:after{content:"";position:absolute;left:50%;top:50%;width:.26em;height:.8em;margin:-.28em 0 0 -.13em;border-radius:50%;background:radial-gradient(ellipse,rgba(255,255,252,.98),rgba(255,240,190,.55) 60%,rgba(255,220,150,0));transform-origin:50% 95%;animation:cm-bili-tv-flame .97s ease-in-out -0.61s infinite reverse}
+@keyframes cm-bili-tv-flame{0%,100%{transform:scale(1,1) skewX(0deg) translateX(0);opacity:.96}14%{transform:scale(.94,1.07) skewX(-3.2deg) translateX(-.02em);opacity:1}29%{transform:scale(1.04,.94) skewX(2.4deg) translateX(.025em);opacity:.9}43%{transform:scale(.97,1.1) skewX(-1.6deg) translateX(-.012em);opacity:1}58%{transform:scale(1.02,.97) skewX(3.4deg) translateX(.03em);opacity:.93}72%{transform:scale(.95,1.05) skewX(-2.6deg) translateX(-.022em);opacity:1}86%{transform:scale(1.01,1.02) skewX(1.4deg) translateX(.014em);opacity:.95}}
+@keyframes cm-bili-tv-candle-glow{0%,100%{opacity:.72;transform:scale(1)}22%{opacity:.95;transform:scale(1.07)}41%{opacity:.66;transform:scale(.96)}63%{opacity:.9;transform:scale(1.05)}81%{opacity:.76;transform:scale(1.01)}}
+.cm-bili-tv-led{left:37.05%;top:90.92%;width:1.5em;height:1.5em;margin:-.75em 0 0 -.75em;background:radial-gradient(circle,rgba(255,120,100,.95) 0,rgba(255,40,30,.55) 22%,rgba(255,30,20,.18) 48%,rgba(255,30,20,0) 72%);animation:cm-bili-tv-led 3.17s cubic-bezier(.37,.04,.63,.96) -1.13s infinite alternate;will-change:opacity,transform}
+@keyframes cm-bili-tv-led{from{opacity:.35;transform:scale(.78)}to{opacity:1;transform:scale(1.18)}}
+@media (prefers-reduced-motion:reduce){.cm-bili-tv-fx i,.cm-bili-tv-candle:before,.cm-bili-tv-candle:after{animation:none}}
+
+/* v290: tapping the cassette-tape stack (bottom-left) opens the
+   same library/playlist panel as the player list button, raised
+   above the TV overlay; closing returns to the TV view. */
+.cloud-music.library-over-tv .cm-body{z-index:110}
+.cloud-music.library-over-tv .cm-player{visibility:hidden}
+.cloud-music.library-over-tv .cm-library-snapshot{display:none}

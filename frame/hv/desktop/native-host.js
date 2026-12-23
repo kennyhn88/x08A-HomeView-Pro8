@@ -3,7 +3,7 @@
   'use strict';
   var fast=document.documentElement.classList.contains('launcher-fast'),lastTouch=0,musicWarmTimer=0,swipeMoveRAF=0;
   var musicSkin='classic',silentDebug=false,appHistory=[],pendingDesktopEdit=false;
-  var music=null,app=null,active='',state=null,queued=[],clockActive=null,hostForeground=true,swipe=null,swipeRAF=0,homeWarm=0,appDismissed=false,desktop=document.querySelector('.desktop-content'),zoom=null,zoomRAF=0,homeDrag=null,nativeWork=null,origins={},lastAnchor=null,reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var music=null,app=null,active='',state=null,queued=[],pendingSong=null,clockActive=null,hostForeground=true,swipe=null,swipeRAF=0,homeWarm=0,appDismissed=false,desktop=document.querySelector('.desktop-content'),zoom=null,zoomRAF=0,homeDrag=null,nativeWork=null,origins={},lastAnchor=null,reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   function nativeAvailable(){return !fast&&window.HVNativeMotion&&HVNativeMotion.available();}
   function nativeEnd(job){if(nativeWork!==job)return false;nativeWork=null;document.documentElement.classList.remove('native-app-motion');return true;}
   function prepareFrame(f){try{var h=f&&f.contentWindow.HV;if(h&&h.prepareUI)h.prepareUI();}catch(ignore){}}
@@ -49,7 +49,7 @@
   function recordRecent(f,visible){try{if(!window.HomeViewRecentApps||!f)return;var u=new URL(f.src,location.origin);if(u.origin===location.origin){var route=f===music&&musicSkin==='vinyl'?'/frame/hv/vinyl/':u.pathname;if(visible)HomeViewRecentApps.active(route);else HomeViewRecentApps.loaded(route);}}catch(ignore){}}
   function makeFrame(kind,url){
     var f=document.createElement('iframe');f.className='native-app-frame';f.style.backgroundColor='#000';f.width=1280;f.height=800;f.title=kind==='music'?'音乐':'HomeView 应用';f.setAttribute('aria-hidden','true');f.tabIndex=-1;
-    f.hvReady=false;f.classList.add('is-navigating');f.addEventListener('load',function(){try{var requested=new URL(f.getAttribute('src'),location.origin),loaded=f.contentWindow.location;if(requested.origin===location.origin&&loaded.origin===location.origin&&requested.pathname!==loaded.pathname)return;}catch(ignore){}f.hvReady=true;f.classList.remove('is-navigating');f.hvActivity='';if(f===music){message(f,{type:'hv-music:silent',muted:silentDebug});message(f,{type:'hv-music:skin',skin:musicSkin});}recordRecent(f,false);f.classList.remove('is-loading');if(f===app){try{var path=f.contentWindow.location.pathname;
+    f.hvReady=false;f.classList.add('is-navigating');f.addEventListener('load',function(){try{var requested=new URL(f.getAttribute('src'),location.origin),loaded=f.contentWindow.location;if(requested.origin===location.origin&&loaded.origin===location.origin&&requested.pathname!==loaded.pathname)return;}catch(ignore){}f.hvReady=true;f.classList.remove('is-navigating');f.hvActivity='';if(f===music){message(f,{type:'hv-music:silent',muted:silentDebug});message(f,{type:'hv-music:skin',skin:musicSkin});flushSong();if(queued.length){var todo=queued.slice();queued=[];todo.forEach(function(n){message(music,{type:'hv-music:action',action:n});});}}recordRecent(f,false);f.classList.remove('is-loading');if(f===app){try{var path=f.contentWindow.location.pathname;
       if(path==='/frame/hv/'||path==='/frame/hv/standby/'){home();if(path.indexOf('/standby/')>=0&&window.HVClockBridge)window.HVClockBridge.close();return;}
     }catch(ignore){}}bindFrame(f);visibility();if(f===app)message(app,{type:'hv-frame:keyboard',height:keyboardHeight,visibleHeight:800-keyboardHeight});if(swipe&&swipe.frame===f){prepareSwipeContent(swipe);paintSwipe();if(swipe.finishing)settleSwipe(swipe);}});
     f.src=url;document.body.appendChild(f);return f;
@@ -182,9 +182,17 @@
   function finishHomeFallback(g){g.frame.classList.remove('is-zooming');runZoom(g.frame,g.from,g.to,g.commit?'close':'cancel',g.commit?homeNow:null);}
   function finishHome(commit){if(!homeDrag)return;var g=homeDrag;homeDrag=null;if(g.quick){document.documentElement.classList.remove('native-app-motion');if(commit)homeNow();else visibility();return;}g.finishing=true;g.commit=commit;g.to=commit?anchorMatrix(origins[g.kind]||originFor('/frame/hv/'+(g.kind==='music'?'music':'home')+'/')):[0,0,1,1];if(g.native){g.type=commit?'close':'cancel';if(g.ready)nativeHomeFinish(g);}else finishHomeFallback(g);}
   document.addEventListener('pointerdown',function(e){if(fast)return;var item=e.target.closest('[data-layout],[data-folder-child]');if(!item)return;var name=(item.getAttribute('data-layout')||item.getAttribute('data-folder-child')).replace(/^app-/,''),node=item.querySelector('.app-icon')||item.querySelector('.widget')||item,r=node.getBoundingClientRect();lastAnchor={path:'/frame/hv/'+name+'/',at:Date.now(),rect:{left:r.left,top:r.top,width:r.width,height:r.height}};},true);
-  function action(name){if(['toggle','previous','next'].indexOf(name)<0&&!/^select:[0-9]+$/.test(name))return;musicFrame();
-    if(state&&state.ready)message(music,{type:'hv-music:action',action:name});else{queued.push(name);if(queued.length>4)queued.shift();if(state&&(state.signedIn===false||state.error))open('/frame/hv/music/');}
+  function action(name){if(['toggle','play','pause','previous','next'].indexOf(name)<0&&!/^select:[0-9]+$/.test(name))return;musicFrame();
+    if(music&&music.hvReady)message(music,{type:'hv-music:action',action:name});else{queued.push(name);if(queued.length>4)queued.shift();}
   }
+  // v280: Muse song request. Open the music scene so Kenny sees the player,
+  // forward to the music page (it searches + plays via NetEase/LuoXue chain
+  // and answers native directly through HomeViewMusic.result).
+  function playSong(title,artist,requestId,mv){var mf=musicFrame();open('/frame/hv/music/');
+    var data={type:'hv-music:play-song',title:String(title||''),artist:String(artist||''),requestId:String(requestId||''),mv:!!mv};
+    if(mf.hvReady)message(mf,data);else pendingSong=data;
+  }
+  function flushSong(){if(pendingSong&&music&&music.hvReady){var d=pendingSong;pendingSong=null;message(music,d);}}
   window.addEventListener('message',function(e){if(e.origin!==location.origin||!music||e.source!==music.contentWindow||!e.data)return;
     if(e.data.type==='hv-music:home'){home();return;}if(e.data.type!=='hv-music:state')return;
     state=e.data.state;document.dispatchEvent(new CustomEvent('hv-music-state',{detail:state}));
@@ -199,7 +207,7 @@
   function syncInputProbe(){var wants=false;try{var u=app&&new URL(app.src,location.origin);wants=hostForeground&&active==='app'&&u&&u.origin===location.origin&&u.pathname==='/frame/hv/clock/';}catch(ignore){}wants=!!wants;if(wants!==inputProbeWanted){inputProbeWanted=wants;watchInput(wants);if(!wants)keyboardHeight=0;}}
 
   function closeTask(id){
-    if(id==='web:music'&&music){try{if(music.contentWindow.HVMusicRemember)music.contentWindow.HVMusicRemember();}catch(ignore){}music.src='about:blank';music.parentNode.removeChild(music);music=null;state=null;queued=[];document.dispatchEvent(new CustomEvent('hv-music-state',{detail:{ready:false,playing:false,track:null,closed:true}}));}
+    if(id==='web:music'&&music){try{if(music.contentWindow.HVMusicRemember)music.contentWindow.HVMusicRemember();}catch(ignore){}music.src='about:blank';music.parentNode.removeChild(music);music=null;state=null;queued=[];pendingSong=null;document.dispatchEvent(new CustomEvent('hv-music-state',{detail:{ready:false,playing:false,track:null,closed:true}}));}
     if(app&&(id==='web:app'||id==='web:app:'+(new URL(app.src,location.origin)).pathname.split('/')[3])){app.src='about:blank';app.parentNode.removeChild(app);app=null;appDismissed=true;clearTimeout(homeWarm);}
   }
   function trimMemory(level){
@@ -221,6 +229,6 @@
     if(document.documentElement.getAttribute('data-scene')!=='desktop'&&consumeFrameBack(document.querySelector('.scene-frame')))return;
     home();
   }
-  window.HVDesktopHost={silent:function(on){if(typeof on==='boolean'){silentDebug=on;message(music,{type:'hv-music:silent',muted:on});}return silentDebug;},trimMemory:trimMemory,closeTask:closeTask,reopenTask:reopenTask,keyboard:keyboard,refreshLocal:function(){document.dispatchEvent(new Event('hv-native-refresh'));message(app,{type:'hv-native:refresh'});},setForeground:function(on){hostForeground=!!on;visibility();},view:function(){return active;},homeGesture:{begin:beginHome,move:moveHome,finish:finishHome},swipe:{begin:beginSwipe,move:moveSwipe,finish:finishSwipe,cancel:cancelSwipe},dashboard:function(url){var u;try{u=new URL(url);}catch(ignore){return;}if(!/^https?:$/.test(u.protocol))return;if(!app)app=makeFrame('app',u.href);else app.src=u.href;setActive('app');},open:open,home:home,action:action,state:function(){return state;},back:back};
+  window.HVDesktopHost={silent:function(on){if(typeof on==='boolean'){silentDebug=on;message(music,{type:'hv-music:silent',muted:on});}return silentDebug;},trimMemory:trimMemory,closeTask:closeTask,reopenTask:reopenTask,keyboard:keyboard,refreshLocal:function(){document.dispatchEvent(new Event('hv-native-refresh'));message(app,{type:'hv-native:refresh'});},setForeground:function(on){hostForeground=!!on;visibility();},view:function(){return active;},homeGesture:{begin:beginHome,move:moveHome,finish:finishHome},swipe:{begin:beginSwipe,move:moveSwipe,finish:finishSwipe,cancel:cancelSwipe},dashboard:function(url){var u;try{u=new URL(url);}catch(ignore){return;}if(!/^https?:$/.test(u.protocol))return;if(!app)app=makeFrame('app',u.href);else app.src=u.href;setActive('app');},open:open,home:home,action:action,playSong:playSong,state:function(){return state;},back:back};
   (document.fonts?document.fonts.ready:Promise.resolve()).then(function(){if(fast)queueMusicWarm(1500);else setTimeout(musicFrame,1500);warmHome();});
 })();

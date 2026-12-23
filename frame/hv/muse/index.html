@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Muse · HomeView</title>
+<link rel="stylesheet" href="/frame/hv/hv.css?v=63-ease">
+<link rel="stylesheet" href="muse.css?v=266">
+<script src="/frame/hv/scale-2000x1200.js?v=237"></script></head>
+<body class="muse-app">
+<main class="muse-screen">
+  <a class="muse-back" href="/frame/hv/" aria-label="返回桌面">‹</a>
+  <section class="muse-stage">
+    <div class="muse-orb" id="muse-orb" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+    <h1>Pepper</h1>
+    <p class="muse-state" id="muse-state">正在检查…</p>
+    <p class="muse-caption" id="muse-caption">说「Hey Muse」，或点按开始对话</p>
+    <button class="muse-talk" id="muse-talk" type="button">点按说话</button>
+  </section>
+  <aside class="muse-panel">
+    <h2>语音助手</h2>
+    <div class="muse-row"><span>唤醒词</span><b>Hey Muse</b></div>
+    <div class="muse-row"><span>配对状态</span><b id="muse-pair-state">未配对</b></div>
+    <div class="muse-row"><span>麦克风</span><b id="muse-mic-state">未检查</b></div>
+    <div class="muse-row"><span>Token</span><b id="muse-token-state">未保存</b></div>
+    <label class="muse-token-label" for="muse-token">Muse Gadget SDK Token</label>
+    <input id="muse-token" type="password" autocomplete="off" placeholder="mgst_…（在 gadgets.muse.ai 生成）">
+    <div class="muse-actions">
+      <button id="muse-save" type="button">保存并开始配对</button>
+      <button id="muse-clear" type="button" class="ghost">清除</button>
+    </div>
+    <ol class="muse-steps">
+      <li>在 gadgets.muse.ai/settings/sdk-tokens 生成 token，填到上面保存。</li>
+      <li>手机 Muse 应用：Settings → Devices → Developer mode，打开 Allow community devices。</li>
+      <li>Add Device 里选择这台设备显示的 MuseGadget 名称完成配对。</li>
+    </ol>
+    <p class="muse-note" id="muse-note"></p>
+  </aside>
+</main>
+<script src="muse.js?v=266"></script>
+</body></html>

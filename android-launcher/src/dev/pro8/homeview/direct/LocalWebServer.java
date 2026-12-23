@@ -19,6 +19,7 @@ final class LocalWebServer implements Closeable {
     private final LocalFamily family;
     private final LocalAlbum album;
     private final LocalWeather weather;
+    private final MuseVoice muse;
     private final LocalCalendar calendar;
     private final CalendarMobile calendarMobile;
     private final LocalAppearance appearance,desktopAppearance;
@@ -28,7 +29,7 @@ final class LocalWebServer implements Closeable {
     private volatile boolean running=true;
     LocalWebServer(Context context) throws Exception {
         this.context=context.getApplicationContext();music=new NetEaseClient(this.context);ha=((HomeViewApplication)this.context).ha();family=new LocalFamily(this.context,ha);
-        weather=new LocalWeather(this.context);calendar=new LocalCalendar(this.context);
+        weather=new LocalWeather(this.context);muse=new MuseVoice(this.context);calendar=new LocalCalendar(this.context);
         calendarMobile=new CalendarMobile(name->{try(InputStream in=this.context.getAssets().open("frame/hv/calendar/phone/"+name)){return NetEaseClient.read(in,400000);}},data->{calendar.command("connect",data);});
         album=new LocalAlbum(this.context);appearance=new LocalAppearance(this.context,album);desktopAppearance=new LocalAppearance(this.context,album,appearance);
         for(String scope:LocalAppearance.SCOPES)appAppearances.put(scope,new LocalAppearance(this.context,album,scope));
@@ -53,6 +54,7 @@ final class LocalWebServer implements Closeable {
             if(method.equals("POST")&&!HOME.startsWith(h.getOrDefault("origin","_")+"/")){json(out,NetEaseClient.obj("ok",false,"error","来源无效"),403);return;}
             try{
                 if(path.equals("/api/hv/profile-web-state")){if(method.equals("POST"))LocalFirstRun.finishWeb(context);json(out,LocalFirstRun.state(context),200);return;}
+                if(path.equals("/api/hv/muse")){if(method.equals("GET"))json(out,muse.state(),200);else{int len=Integer.parseInt(h.getOrDefault("content-length","0"));if(len<1||len>4096)throw new IllegalArgumentException("Muse 请求无效");byte[] b=new byte[len];new DataInputStream(in).readFully(b);json(out,muse.command(new JSONObject(new String(b,"UTF-8"))),200);}return;}
                 if(path.equals("/api/hv/launcher-status")&&method.equals("GET")){json(out,LocalLauncherStatus.state(context),200);return;}
                 if(path.equals("/api/hv/bilibili/widget")&&method.equals("GET")){json(out,((HomeViewApplication)context).bilibiliWidget().state(),200);return;}
                 if(path.equals("/api/hv/bilibili/widget-cover")&&method.equals("GET")){send(out,200,"image/jpeg",((HomeViewApplication)context).bilibiliWidget().image(),false,false);return;}

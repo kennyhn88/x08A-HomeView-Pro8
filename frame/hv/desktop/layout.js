@@ -6,11 +6,11 @@ var KEY='homeview-design:desktop-grid:v5',FKEY='homeview:desktop-folders:v1',DKE
 var LAYOUT_BACKUP='homeview:desktop-layout-backup:v1',currentPage=0,pageNodes=[],pageSwipe=null,pageTimer=0,pageMoveRAF=0,edgeTimer=0,folderHoverTimer=0;
 var editing=false,pending=null,drag=null,holdTimer=0,cells={},topZ=3,folders=[],openId='',ignoreClick=0,folderCloseTimer=0,folderAlignTimer=0;
 var meta={weather:{c:0,r:0,sx:2,sy:2,w:319,h:319,oy:0},music:{c:4,r:1,sx:1,sy:1,w:146,h:146,oy:0},home:{c:2,r:0,sx:2,sy:2,w:319,h:319,oy:0},photos:{c:4,r:0,sx:2,sy:1,w:319,h:146,oy:0},bilibili:{c:5,r:1,sx:1,sy:1,w:146,h:146,oy:0}};
-var apps=["clock","calendar","photos","apps","settings","carplay","music","home","blbl","vinyl","system","files"],appCells=[[2,2],[1,2],[2,2],[3,2],[4,2],[4,2],[2,2],[3,2],[4,2],[5,2],[3,2],[5,2]];
+var apps=["clock","calendar","photos","apps","settings","carplay","music","home","blbl","vinyl","system","files","muse"],appCells=[[2,2],[1,2],[2,2],[3,2],[4,2],[4,2],[2,2],[3,2],[4,2],[5,2],[3,2],[5,2],[5,2]];
 for(var i=0;i<apps.length;i++)meta['app-'+apps[i]]={c:appCells[i][0],r:appCells[i][1],sx:1,sy:1,w:108,h:116,oy:0};
 items.forEach(function(item){var id=item.getAttribute('data-layout');if(item.hasAttribute('data-native-shortcut'))meta[id]={c:5,r:2,sx:1,sy:1,w:108,h:116,oy:0};});
 var allIds=items.map(function(item){return item.getAttribute('data-layout');}),ids=[],byId={},defaults={};
-items.forEach(function(item){var id=item.getAttribute('data-layout'),d=meta[id];byId[id]=item;defaults[id]={c:d.c,r:d.r};item.style.width=d.w+'px';item.style.height=d.h+'px';item.setAttribute('draggable','false');if(item.classList.contains('app'))item.setAttribute('aria-label',item.lastElementChild.textContent);if(item.tagName==='DIV')item.setAttribute('tabindex','0');});
+items.forEach(function(item){var id=item.getAttribute('data-layout'),d=meta[id];if(!d){d={c:5,r:2,sx:1,sy:1,w:108,h:116,oy:0};meta[id]=d;}byId[id]=item;defaults[id]={c:d.c,r:d.r};item.style.width=d.w+'px';item.style.height=d.h+'px';item.setAttribute('draggable','false');if(item.classList.contains('app'))item.setAttribute('aria-label',item.lastElementChild.textContent);if(item.tagName==='DIV')item.setAttribute('tabindex','0');});
 var dock=document.createElement('div');dock.className='desktop-dock';dock.setAttribute('aria-label','常用应用 Dock');container.insertBefore(dock,container.firstChild);
 var slot=document.createElement('div');slot.className='layout-drop-slot';slot.hidden=true;container.appendChild(slot);
 var modal=document.createElement('div');modal.className='desktop-modal folder-modal';modal.hidden=true;modal.innerHTML='<div class="folder-scrim"></div><div class="folder-dialog" role="dialog" aria-modal="true" aria-label="应用文件夹"><header class="folder-heading"><input id="folder-name" maxlength="24" aria-label="文件夹名称"><button id="folder-close" aria-label="关闭文件夹"><img src="/frame/hv/desktop/assets/ion-close.svg" alt=""><span>完成</span></button></header><section class="folder-sheet ha-frost"><div id="folder-icons"></div><p id="folder-help"></p></section></div>';document.querySelector('.desktop-content').appendChild(modal);
@@ -88,9 +88,9 @@ try{if(Object.keys(saved).some(function(id){return saved[id]&&saved[id].r===3;})
 // New entries use free cells; if a saved one-row desktop is full, append only
 // the newly added entry to Dock rather than falling back to overlapping cells.
 var extraRow=ids.filter(function(id){return isIcon(id)&&(!saved[id]||saved[id].r!==DOCK_ROW);}),extraDock=dockIds(saved);
-['app-blbl','app-vinyl','app-system','app-files'].forEach(function(id){if(ids.indexOf(id)>=0&&!saved[id]&&extraRow.length>COLS&&extraDock.length<8){saved[id]={c:extraDock.length,r:DOCK_ROW};extraDock.push(id);extraRow.splice(extraRow.indexOf(id),1);}});
+['app-blbl','app-vinyl','app-system','app-files','app-muse'].forEach(function(id){if(ids.indexOf(id)>=0&&!saved[id]&&extraRow.length>COLS&&extraDock.length<8){saved[id]={c:extraDock.length,r:DOCK_ROW};extraDock.push(id);extraRow.splice(extraRow.indexOf(id),1);}});
 // Reserve existing positions before allocating the new system and file entries.
-['app-system','app-files'].forEach(function(id){
+['app-system','app-files','app-muse'].forEach(function(id){
  if(ids.indexOf(id)<0||saved[id])return;
  var taken={};ids.forEach(function(other){if(other!==id&&saved[other]&&isIcon(other))taken[saved[other].r+':'+saved[other].c]=true;});
  for(var c=0;c<COLS;c++)if(!taken['2:'+c]){saved[id]={c:c,r:2};return;}

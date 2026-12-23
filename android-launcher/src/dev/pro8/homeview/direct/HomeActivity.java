@@ -98,6 +98,9 @@ public final class HomeActivity extends Activity {
         settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(true);
         settings.setMediaPlaybackRequiresUserGesture(false);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+        android.webkit.CookieManager.getInstance().setAcceptCookie(true);
+        android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(webView,true);
         settings.setUserAgentString(settings.getUserAgentString() + " Pro8HomeView/1");
         webView.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, String url) {
@@ -121,6 +124,7 @@ public final class HomeActivity extends Activity {
             @Override public void onPageFinished(WebView view, String url) {
                 if(view!=webView)return;
                 showingOffline = OFFLINE.equals(url);
+                MusicBridge.pageFinished(!showingOffline&&localPage(url));
                 if(!showingOffline&&LocalFirstRun.webState(HomeActivity.this).isFile()){
                     view.evaluateJavascript("document.documentElement.style.visibility='hidden';fetch('/api/hv/profile-web-state').then(function(r){return r.json()}).then(function(data){localStorage.clear();Object.keys(data).forEach(function(k){localStorage.setItem(k,String(data[k]));});return fetch('/api/hv/profile-web-state',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});}).then(function(){location.reload();}).catch(function(){document.documentElement.style.visibility='';});",null);return;
                 }
@@ -130,6 +134,7 @@ public final class HomeActivity extends Activity {
                 if(!showingOffline)view.evaluateJavascript("if(window.HVDesktopHost)HVDesktopHost.setForeground("+foreground+");",null);
                 if(!showingOffline&&getIntent().hasExtra("homeview_silent"))openSilentIntent(getIntent());
                 if(!showingOffline&&getIntent().getBooleanExtra("homeview_vinyl",false))openVinylIntent(getIntent());
+                if(!showingOffline&&getIntent().getBooleanExtra("homeview_music",false))openMusicIntent(getIntent());
                 if(!showingOffline&&(getIntent().getBooleanExtra("homeview_timer",false)||getIntent().getBooleanExtra("homeview_alarm",false)))openClockIntent(getIntent());
             }
         });
@@ -140,6 +145,7 @@ public final class HomeActivity extends Activity {
         webView.addJavascriptInterface(motion,"HomeViewMotion");
         setContentView(surface);
         keyboardInsets=new KeyboardInsets(this,webView);webView.addJavascriptInterface(keyboardInsets,"HomeViewInput");
+        MusicBridge.attach(this,webView);webView.addJavascriptInterface(MusicBridge.instance(),"HomeViewMusic");
         openHome();
         ((HomeViewApplication)getApplication()).installedApps().watch(localRefresh);((HomeViewApplication)getApplication()).bilibiliWidget().watch(widgetRefresh);
     }
@@ -147,6 +153,11 @@ public final class HomeActivity extends Activity {
     private SharedPreferences prefs() { return getSharedPreferences(PREFS, MODE_PRIVATE); }
 
     private String homeUrl() { return LocalWebServer.HOME; }
+    private java.util.Map<String, String> serverHeaders() {
+        try { return ((HomeViewApplication) getApplication()).localServer().headers(); }
+        catch (Exception ignored) { return java.util.Collections.emptyMap(); }
+    }
+
 
     static Intent homeIntent(Context context) {
         return new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
@@ -193,6 +204,7 @@ public final class HomeActivity extends Activity {
             if ("mijia".equals(action)) openMijia();
             else if("files".equals(action))openSystemFiles();
             else if("album-storage".equals(action)){requestPermissions(new String[]{android.Manifest.permission.READ_EXTERNAL_STORAGE,android.Manifest.permission.WRITE_EXTERNAL_STORAGE},1641);}
+            else if("muse-permissions".equals(action)){java.util.ArrayList<String> need=new java.util.ArrayList<>();if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED)need.add(android.Manifest.permission.RECORD_AUDIO);if(android.os.Build.VERSION.SDK_INT>=31){if(checkSelfPermission("android.permission.BLUETOOTH_CONNECT")!=android.content.pm.PackageManager.PERMISSION_GRANTED)need.add("android.permission.BLUETOOTH_CONNECT");if(checkSelfPermission("android.permission.BLUETOOTH_ADVERTISE")!=android.content.pm.PackageManager.PERMISSION_GRANTED)need.add("android.permission.BLUETOOTH_ADVERTISE");}if(checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)!=android.content.pm.PackageManager.PERMISSION_GRANTED)need.add(android.Manifest.permission.ACCESS_FINE_LOCATION);if(android.os.Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.NEARBY_WIFI_DEVICES")!=android.content.pm.PackageManager.PERMISSION_GRANTED)need.add("android.permission.NEARBY_WIFI_DEVICES");if(!need.isEmpty())requestPermissions(need.toArray(new String[0]),2621);}
             else if ("xiaomi-home".equals(action)) launchPackage("com.xiaomi.micolauncher", "小爱桌面不可用");
             else if ("carplay".equals(action)) launchPackage("com.shihab.diplay", "请先安装 DiPlay");
             else if ("blbl".equals(action)) launchPackage("dev.pro8.blbl", "请先安装哔哩哔哩 Pro8 版");
@@ -484,7 +496,7 @@ public final class HomeActivity extends Activity {
         HomeKeyController.visible(this);
         foreground = true; ++mijiaLaunchEpoch; ++vendorEpoch; scheduleVendorSuspend();
         if(webView!=null)webView.evaluateJavascript("if(window.HVDesktopHost)HVDesktopHost.setForeground(true);",null);
-        startForegroundService(new Intent(this, ReturnOverlayService.class).putExtra("show_overlay", false));
+        try{startForegroundService(new Intent(this, ReturnOverlayService.class).putExtra("show_overlay", false));}catch(RuntimeException ignored){}
     }
 
     @Override protected void onPause() {
@@ -504,6 +516,8 @@ public final class HomeActivity extends Activity {
 
     private void openSilentIntent(Intent intent){boolean muted=intent.getBooleanExtra("homeview_silent",true);webView.evaluateJavascript("if(window.HVDesktopHost)HVDesktopHost.silent("+muted+");",null);intent.removeExtra("homeview_silent");}
     private void openVinylIntent(Intent intent){webView.evaluateJavascript("if(window.HVDesktopHost)HVDesktopHost.open('/frame/hv/vinyl/');",null);intent.removeExtra("homeview_vinyl");}
+    // v282: Muse song request surfaces the music scene on top.
+    private void openMusicIntent(Intent intent){if(webView!=null)webView.evaluateJavascript("if(window.HVDesktopHost)HVDesktopHost.open('/frame/hv/music/');",null);intent.removeExtra("homeview_music");}
 
     private void openClockIntent(Intent intent){String tab=intent.getBooleanExtra("homeview_alarm",false)?"alarms":"timers",id=intent.getStringExtra("timer_id");String url="/frame/hv/clock/?tab="+tab+(id==null?"":"&timer="+android.net.Uri.encode(id));webView.evaluateJavascript("if(window.HVDesktopHost)HVDesktopHost.open("+org.json.JSONObject.quote(url)+");",null);intent.removeExtra("homeview_timer");intent.removeExtra("homeview_alarm");intent.removeExtra("timer_id");}
 
@@ -514,7 +528,7 @@ public final class HomeActivity extends Activity {
         intent.removeExtra("pro8_debug");
         setIntent(intent);
         boolean homeRequest=Intent.ACTION_MAIN.equals(intent.getAction())&&intent.hasCategory(Intent.CATEGORY_HOME);
-        boolean explicitReturn=intent.getBooleanExtra("homeview_return",false)||intent.hasExtra("homeview_silent")||intent.getBooleanExtra("homeview_vinyl",false)||intent.getBooleanExtra("homeview_timer",false)||intent.getBooleanExtra("homeview_alarm",false);
+        boolean explicitReturn=intent.getBooleanExtra("homeview_return",false)||intent.hasExtra("homeview_silent")||intent.getBooleanExtra("homeview_music",false)||intent.getBooleanExtra("homeview_vinyl",false)||intent.getBooleanExtra("homeview_timer",false)||intent.getBooleanExtra("homeview_alarm",false);
         long now=android.os.SystemClock.elapsedRealtime();
         if(DesktopSwitchPolicy.openNative(homeRequest,explicitReturn,wasVisible,HomeKeyController.awake(this),HomeKeyController.screenAge(),now-lastDesktopSwitch)&&getPackageManager().getLaunchIntentForPackage(LocalVendor.PACKAGE)!=null){
             lastDesktopSwitch=now;vendorHandler.removeCallbacks(suspendVendor);launchPackage(LocalVendor.PACKAGE,"小爱原生桌面不可用");return;
@@ -523,6 +537,7 @@ public final class HomeActivity extends Activity {
         if (webView != null) {
             if(intent.hasExtra("homeview_silent")){openSilentIntent(intent);return;}
             if (!homeUrl().equals(webView.getUrl())) openHome();
+            else if(intent.getBooleanExtra("homeview_music",false))openMusicIntent(intent);
             else if(intent.getBooleanExtra("homeview_vinyl",false))openVinylIntent(intent);
             else if(intent.getBooleanExtra("homeview_timer",false)||intent.getBooleanExtra("homeview_alarm",false))openClockIntent(intent);
             else webView.evaluateJavascript("if(window.HVDesktopHost)HVDesktopHost.home();",null);

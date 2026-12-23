@@ -31,7 +31,7 @@ final class LocalInstalledApps {
         try(java.io.InputStream input=context.getAssets().open("launcher-policy.json")){JSONArray values=new JSONObject(new String(NetEaseClient.read(input,8192),"UTF-8")).optJSONArray("hidden_packages");if(values!=null)for(int i=0;i<values.length();i++){String value=values.optString(i);if(validPackage(value))hiddenPackages.add(value);}}catch(Exception ignored){}
         IntentFilter filter=new IntentFilter();filter.addDataScheme("package");
         for(String action:new String[]{Intent.ACTION_PACKAGE_ADDED,Intent.ACTION_PACKAGE_REMOVED,Intent.ACTION_PACKAGE_CHANGED,Intent.ACTION_PACKAGE_REPLACED})filter.addAction(action);
-        context.registerReceiver(new BroadcastReceiver(){@Override public void onReceive(Context c,Intent i){invalidate();}},filter);
+        BroadcastReceiver r=new BroadcastReceiver(){@Override public void onReceive(Context c,Intent i){invalidate();}};if(android.os.Build.VERSION.SDK_INT>=33)context.registerReceiver(r,filter,4);else context.registerReceiver(r,filter);
     }
     synchronized void invalidate(){cached=null;revision++;icons.evictAll();for(Runnable listener:listeners)listener.run();}
     static boolean validPackage(String pkg){return pkg!=null&&pkg.length()<=255&&pkg.matches("[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)*");}
