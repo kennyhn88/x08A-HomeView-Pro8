@@ -63,7 +63,16 @@
     function point(e){var rect=source.doc===document?{left:0,top:0}:source.surface.getBoundingClientRect();return {x:e.clientX+rect.left,y:e.clientY+rect.top};}
     function down(e){
       source.blockClickUntil=0;
-      if(e.button&&e.button!==0||modalOpen(doc)||e.target.closest('input,textarea,select,[role="slider"],[data-seek],.clock-face-picker'))return;
+      if(e.button&&e.button!==0||modalOpen(doc)||e.target.closest('input,textarea,select,[role="slider"],[data-seek],.clock-face-picker,.home-mini'))return;
+      /* v319: top exclusion zone on the desktop. Swiping down from the
+         status row (HomeView/wifi, canvas top 22 + ~24 high) plus one
+         icon height (96) below it must reach the system control centre,
+         not the clock face. First icon row top is 56, +96 = 152 canvas
+         px. Below that, swipe-down still opens the clock. */
+      if(kind==='desktop'&&p>=.999){
+        var items=doc.querySelector('.desktop-items');
+        if(items){var r=items.getBoundingClientRect(),cy=(e.clientY-r.top)/((r.height/800)||1);if(cy<152)return;}
+      }
       var pos=point(e);
       gesture={source:source,id:e.pointerId,startX:pos.x,startY:pos.y,lastY:pos.y,lastTime:performance.now(),startP:Math.max(0,Math.min(1,p)),claimed:false,velocity:0};
     }
@@ -104,7 +113,7 @@
       // Existing app screens retain their own scroll and drag interactions.
       if(isClock&&!doc.getElementById('desktop-canvas'))return;
       if(isClock)desktopMotion=doc.querySelector('.desktop-content');else clockDocument=doc;
-      bind(doc,isClock?'desktop':'clock',frame);paint();
+      bind(doc,isClock?'desktop':'clock',frame);if(window.HVPinchHome)HVPinchHome.bind(doc);paint();
     }catch(ignore){}
   });
   window.addEventListener('message',function(e){if(e.origin===location.origin&&e.source===frame.contentWindow&&e.data&&e.data.type==='hv-desktop:clock')settle(0,0);});

@@ -621,7 +621,19 @@
      change the whole block scrolls up once, together, 500ms
      smootherstep (no overshoot/bounce), then is completely still. */
   var lyricAnim=null,lyricAnimRaf=0,lyricYByIndex={};
-  function applyLyricY(n){n.style.transform='translateY('+n._lyricY+'vh)';}
+  /* v328 (Kenny): the line leaving at the top was cut in half by
+     the box edge + gradient mask. Fade the WHOLE line by opacity
+     as it travels from the previous-line rest position to the box
+     top, reaching 0 exactly when its top reaches the edge, so
+     glyphs are never sliced. Same whole-line fade at the bottom
+     for the entering line. Resting lines stay fully opaque. */
+  function applyLyricY(n){n.style.transform='translateY('+n._lyricY+'vh)';
+    var slot=n._lyricSlot||lyricBaseSlot(),y=n._lyricY;
+    var topRest=lyricBaseTop()-slot;
+    var fadeTop=topRest>0?Math.sqrt(Math.min(1,Math.max(0,y/topRest))):1;
+    var boxH=S.controlsVisible?64:81,glyphH=slot*.72;
+    var fadeBottom=Math.sqrt(Math.min(1,Math.max(0,(boxH-y)/glyphH)));
+    n.style.opacity=Math.min(fadeTop,fadeBottom).toFixed(3);}
   function sampleLyricAnim(now){if(!lyricAnim)return;
     var p=Math.min(1,Math.max(0,(now-lyricAnim.t0)/lyricAnim.dur)),
     e=p*p*p*(p*(p*6-15)+10),i,it;
@@ -639,7 +651,7 @@
       from=lyricYByIndex[e.index];
       if(from===undefined)from=snap?tops[i]:tops[i]+shift;
       if(Math.abs(from-tops[i])>.01)moving=true;
-      items.push({node:n,index:e.index,from:from,to:tops[i]});}
+      n._lyricSlot=e.slot;items.push({node:n,index:e.index,from:from,to:tops[i]});}
     lyricYByIndex={};
     if(snap||!moving){lyricAnim=null;
       for(i=0;i<items.length;i++){items[i].node._lyricY=items[i].to;

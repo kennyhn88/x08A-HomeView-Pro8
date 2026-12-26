@@ -56,6 +56,8 @@ final class LocalWebServer implements Closeable {
                 if(path.equals("/api/hv/profile-web-state")){if(method.equals("POST"))LocalFirstRun.finishWeb(context);json(out,LocalFirstRun.state(context),200);return;}
                 if(path.equals("/api/hv/muse")){if(method.equals("GET"))json(out,muse.state(),200);else{int len=Integer.parseInt(h.getOrDefault("content-length","0"));if(len<1||len>4096)throw new IllegalArgumentException("Muse 请求无效");byte[] b=new byte[len];new DataInputStream(in).readFully(b);json(out,muse.command(new JSONObject(new String(b,"UTF-8"))),200);}return;}
                 if(path.equals("/api/hv/launcher-status")&&method.equals("GET")){json(out,LocalLauncherStatus.state(context),200);return;}
+                if(path.equals("/api/hv/gentv-wallpapers")&&method.equals("GET")){json(out,new LocalGenTVWallpapers(context).list(),200);return;}
+                if(path.equals("/api/hv/gentv-wallpaper-image")&&method.equals("GET")){send(out,200,"image/jpeg",new LocalGenTVWallpapers(context).image(uri.getQueryParameter("name")),false,true);return;}
                 if(path.equals("/api/hv/bilibili/widget")&&method.equals("GET")){json(out,((HomeViewApplication)context).bilibiliWidget().state(),200);return;}
                 if(path.equals("/api/hv/bilibili/widget-cover")&&method.equals("GET")){send(out,200,"image/jpeg",((HomeViewApplication)context).bilibiliWidget().image(),false,false);return;}
                 if(path.equals("/api/hv/installed-apps")&&method.equals("GET")){json(out,((HomeViewApplication)context).installedApps().state(),200);return;}

@@ -42,7 +42,7 @@
     if(np&&n%2===1)return 'np';
     var on=HV.facesOn();
     if(t.h>=5&&t.h<9&&n%3===0&&on.weather)return 'weather';
-    var faces=['up','numerals','island','collage','month','today','minimal','analog','sand','fade','portraits','modular','flow','hpweather'];
+    var faces=['flip','up','numerals','island','collage','month','today','minimal','analog','sand','fade','portraits','modular','flow','hpweather'];
     
     faces=faces.filter(function(f){return on[f];});
     if(!faces.length)return 'photo';
@@ -342,7 +342,7 @@
     portraits:function(){return HVHPportraits.mount(el('f-hp-portraits'),hpCtx());},
     modular:function(){return HVHPmodular.mount(el('f-hp-modular'),hpCtx());},
     flow:function(){return HVHPflow.mount(el('f-hp-flow'),hpCtx());},
-    hpweather:function(){return HVHPweather.mount(el('f-hp-weather'),hpCtx());}};
+    hpweather:function(){return HVHPweather.mount(el('f-hp-weather'),hpCtx());},flip:function(){return HVFlip.mount(el('f-flip'));}};
 
   /* ---------- loop ---------- */
   function show(forced){

@@ -79,6 +79,17 @@ public final class ReturnOverlayService extends Service {
         }
         if (intent != null && intent.getBooleanExtra("show_overlay", false)) showButton();
         else hideButton();
+        if (intent != null && intent.getBooleanExtra("guard_boot", false)) {
+            // Wait for the firmware boot sequence / Huawei launcher to
+            // settle, then take the desktop back (aerial-tv waits 1.5s;
+            // HarmonyOS needs a little longer).
+            screenHandler.postDelayed(new Runnable() {
+                @Override public void run() { HomeGuard.launchHome(ReturnOverlayService.this, "boot"); }
+            }, 2500);
+            screenHandler.postDelayed(new Runnable() {
+                @Override public void run() { HomeGuard.launchHome(ReturnOverlayService.this, "boot retry"); }
+            }, 8000);
+        }
         return START_STICKY;
     }
 
@@ -132,7 +143,7 @@ public final class ReturnOverlayService extends Service {
     }
 
     private void returnHome() {
-        if (!isDefaultHome()) { stopSelf(); return; }
+        if (!isDefaultHome() && !HomeGuard.enabled(this)) { stopSelf(); return; }
         Intent home = HomeActivity.homeIntent(this);
         startActivity(home);
         hideButton();

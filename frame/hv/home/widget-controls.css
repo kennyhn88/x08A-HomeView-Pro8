@@ -2,7 +2,8 @@
 .home-widget .home-widget-entry{text-align:left;color:inherit}
 .home-widget .home-heading{padding:0;flex-shrink:0}
 .home-widget .home-widget-footer{padding:0;font-size:13px;line-height:20px}
-.home-mini{position:relative;text-align:left}
+.home-mini{position:relative;text-align:left;cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+.home-mini:after{content:"";position:absolute;left:-6px;right:-6px;top:-8px;bottom:-8px;z-index:3}
 .home-mini-toggle{position:absolute;right:9px;top:9px;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18)}
 .home-mini-toggle img{width:17px;height:17px;filter:invert(1);opacity:.82}
 .home-mini-toggle[aria-checked="true"]{background:rgba(255,255,255,.32);border-color:rgba(255,255,255,.52)}

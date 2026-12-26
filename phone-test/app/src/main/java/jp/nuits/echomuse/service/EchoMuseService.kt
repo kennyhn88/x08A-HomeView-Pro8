@@ -154,10 +154,12 @@ data class EchoMuseUiState(
     val micRms: Int = 0,
     val lastWakeScore: Float = 0f,
     val micLevel: Float = 0f,
+    val wakeGain: Float = 1f,
     val lastWakeAtMs: Long = 0L,
     val wakeError: String = "",
     val callPhase: CallPhase = CallPhase.IDLE,
     val transcriptText: String = "",
+    val transcriptDeltaCount: Int = 0, // v318 diagnostic
     val hangupSeconds: Int = 0,
     val pinnedNotice: String = "",
     val nightDimEnabled: Boolean = false,
@@ -1300,29 +1302,42 @@ A bedside and desk smart display running Muse on LineageOS 18.1 with a 960x480 t
                                 }
                                 is VoiceCallEvent.TranscriptDelta -> {
                                     val cleaned = sanitizeDisplayText(ev.text)
+                                    Log.i(TAG, "TranscriptDelta len=${cleaned.length} resp=${ev.responseId}")
                                     if (ev.responseId != activeRespId) {
                                         activeRespId = ev.responseId
                                         if (transcriptBuilder.isNotEmpty()) transcriptBuilder.append("\n\n")
+                                        transcriptBuilder.append("Muse：")
                                     }
                                     transcriptBuilder.append(cleaned)
                                     silenceTimer.reply(transcriptBuilder.takeLast(32).toString())
                                     val textNow = transcriptBuilder.toString().takeLast(2400)
                                     _state.update { s ->
-                                        if (isCallGenActive(callGen) && s.callPhase != CallPhase.IDLE) {
-                                            s.copy(callPhase = CallPhase.SPEAKING, transcriptText = textNow)
+                                        if (isCallGenActive(callGen)) {
+                                            s.copy(callPhase = CallPhase.SPEAKING, transcriptText = textNow, transcriptDeltaCount = s.transcriptDeltaCount + 1)
                                         } else s
                                     }
                                 }
                                 is VoiceCallEvent.TranscriptDone -> {
                                     val cleaned = sanitizeDisplayText(ev.text)
+                                    Log.i(TAG, "TranscriptDone len=${cleaned.length} resp=${ev.responseId}")
                                     if (cleaned.isNotEmpty()) {
                                         silenceTimer.reply(cleaned)
-                                        if (transcriptBuilder.isEmpty()) {
+                                        // v315: if deltas were missed, the
+                                        // done text must still reach the
+                                        // caption area instead of being
+                                        // dropped when builder is non-empty.
+                                        if (!transcriptBuilder.contains(cleaned)) {
+                                            if (transcriptBuilder.isNotEmpty() &&
+                                                !transcriptBuilder.endsWith("Muse：")) {
+                                                transcriptBuilder.append("\n\nMuse：")
+                                            } else if (transcriptBuilder.isEmpty()) {
+                                                transcriptBuilder.append("Muse：")
+                                            }
                                             transcriptBuilder.append(cleaned)
                                         }
                                         _state.update { s ->
                                             if (isCallGenActive(callGen) && s.callPhase != CallPhase.IDLE) {
-                                                s.copy(transcriptText = transcriptBuilder.toString().takeLast(2400))
+                                                s.copy(transcriptText = transcriptBuilder.toString().takeLast(2400), transcriptDeltaCount = s.transcriptDeltaCount + 1)
                                             } else s
                                         }
                                     }
@@ -1336,7 +1351,7 @@ A bedside and desk smart display running Muse on LineageOS 18.1 with a 960x480 t
                                                 s.callPhase == CallPhase.SPEAKING -> CallPhase.LISTENING
                                                 else -> s.callPhase
                                             }
-                                            s.copy(micRms = ev.micRms, callPhase = nextPhase)
+                                            if (nextPhase == s.callPhase && kotlin.math.abs(ev.micRms - s.micRms) < 250) s else s.copy(micRms = ev.micRms, callPhase = nextPhase)
                                         }
                                     }
                                 }
@@ -1400,7 +1415,7 @@ A bedside and desk smart display running Muse on LineageOS 18.1 with a 960x480 t
                                             if (!isCallGenActive(callGen) || s.callPhase == CallPhase.IDLE) s
                                             else {
                                                 val nextPhase = if (ev.speaking) CallPhase.SPEAKING else CallPhase.LISTENING
-                                                s.copy(micRms = ev.micRms, callPhase = nextPhase)
+                                                if (nextPhase == s.callPhase && kotlin.math.abs(ev.micRms - s.micRms) < 250) s else s.copy(micRms = ev.micRms, callPhase = nextPhase)
                                             }
                                         }
                                     }
@@ -2612,9 +2627,30 @@ A bedside and desk smart display running Muse on LineageOS 18.1 with a 960x480 t
                 var detector: WakeWordDetector? = null
                 try {
                     val sensitivity = _state.value.wakeSensitivity
-                    detector = WakeWordDetector(sensitivity)
+                    // v314 (Kenny wants wake on Android 10): checked
+                    // libmuse_wakeword.so undefined symbols -- only
+                    // pre-API28 libc (aligned_alloc is newest, API28);
+                    // .note.android.ident=30 is just the NDK target
+                    // marker, patched to 29 at build time. Enable the
+                    // detector on API29 too; creation failure still
+                    // degrades to mic-only with an on-page error.
+                    detector = try { WakeWordDetector(sensitivity) } catch (e: Throwable) {
+                        Log.e(TAG, "wakeword detector unavailable, mic-only", e)
+                        _state.update { it.copy(wakeListeningActive = false, wakeError = "唤醒词引擎不可用：${e.javaClass.simpleName} ${e.message ?: ""}，请点按说话") }
+                        null
+                    }
                     Log.i(TAG, "wakeword listening sensitivity=$sensitivity paired=${_state.value.isPaired} stage=${_state.value.effectiveStage}")
-                    record = AndroidMic24kCapture().openRecord()
+                    record = run {
+                        // v318: VOICE_RECOGNITION (source 6, in AAR) is
+                        // noise-suppressed to -54dBFS on Xiaojingling;
+                        // raw MIC + effects off for far-field wake.
+                        val minBuf = AudioRecord.getMinBufferSize(24000, 16, 2)
+                        val r = AudioRecord(android.media.MediaRecorder.AudioSource.MIC, 24000, 16, 2, maxOf(minBuf, 15360) * 2)
+                        try { android.media.audiofx.NoiseSuppressor.create(r.audioSessionId)?.enabled = false } catch (_: Exception) {}
+                        try { android.media.audiofx.AcousticEchoCanceler.create(r.audioSessionId)?.enabled = false } catch (_: Exception) {}
+                        try { android.media.audiofx.AutomaticGainControl.create(r.audioSessionId)?.enabled = false } catch (_: Exception) {}
+                        r
+                    }
                     record.startRecording()
 
                     val frameShorts = ShortArray(RealtimeVoiceCall.FRAME_SAMPLES) // 960 samples @ 24 kHz = 40 ms
@@ -2662,12 +2698,12 @@ A bedside and desk smart display running Muse on LineageOS 18.1 with a 960x480 t
                         }
 
                         if (detectorResetRequested.compareAndSet(true, false)) {
-                            detector.reset()
+                            detector?.reset()
                         }
 
                         val inCooldown = nowElapsed < _state.value.postHangupGuardUntilElapsedMs
                         val curState = _state.value
-                        val shouldDetect = !callActive &&
+                        val shouldDetect = detector != null && !callActive &&
                             !inCooldown &&
                             curState.wakeWordEnabled &&
                             curState.suspendedVmId == null &&
@@ -2676,27 +2712,45 @@ A bedside and desk smart display running Muse on LineageOS 18.1 with a 960x480 t
                             !hwMuted
 
                         var woke = false
+                        var livePeak = 0f
+                        var appliedGain = 1f
                         if (shouldDetect) {
-                            woke = detector.feed24k(frameShorts, readTotal)
+                            // v317: sensitivity already HIGH (native max).
+                            // Kenny photo: mic level 0.002 (-54 dBFS) on
+                            // Xiaojingling VOICE_RECOGNITION source, far
+                            // too quiet for the detector. Adaptive gain
+                            // toward RMS 0.08, clamp 1..24x, detector
+                            // copy only (call audio path untouched).
+                            var sumSq = 0.0
+                            for (i in 0 until readTotal) { val v = frameShorts[i] / 32768.0; sumSq += v * v }
+                            val rms = kotlin.math.sqrt(sumSq / readTotal).toFloat()
+                            val gain = if (rms > 0.0005f) (0.08f / rms).coerceIn(1f, 60f) else 60f
+                            val gained = ShortArray(readTotal)
+                            for (i in 0 until readTotal) {
+                                gained[i] = (frameShorts[i] * gain).toInt().coerceIn(-32768, 32767).toShort()
+                            }
+                            appliedGain = gain
+                            woke = detector?.feed24k(gained, readTotal) ?: false
+                            livePeak = detector?.takePeakScore() ?: 0f
                         }
 
                         val cur = _state.value
                         val level = if (readTotal>0) kotlin.math.sqrt(frameShorts.take(readTotal).sumOf { (it.toDouble()/32768.0)*(it.toDouble()/32768.0) } / readTotal).toFloat() else 0f
-                        if (woke || cur.wakeListeningActive != shouldDetect || cur.hardwareMicMuted != hwMuted || kotlin.math.abs(cur.micLevel-level)>0.02f) {
-                            val score = if (woke) detector.takePeakScore() else 0f
+                        if (woke || cur.wakeListeningActive != shouldDetect || cur.hardwareMicMuted != hwMuted || kotlin.math.abs(cur.micLevel-level)>0.02f || livePeak > cur.lastWakeScore) {
+                            val score = livePeak
                             _state.update { s ->
                                 s.copy(
                                     wakeListeningActive = shouldDetect,
                                     hardwareMicMuted = hwMuted,
                                     lastWakeScore = if (score > 0f) score else s.lastWakeScore,
-                                    micLevel = level,
+                                    micLevel = level, wakeGain = appliedGain,
                                     lastWakeAtMs = if (woke) System.currentTimeMillis() else s.lastWakeAtMs,
                                 )
                             }
                         }
 
                         if (woke && !isCallActive) {
-                            detector.reset()
+                            detector?.reset()
                             startVoiceCall()
                         }
                     }
@@ -2842,7 +2896,13 @@ class EchoMuseService : Service() {
         super.onCreate()
         createNotificationChannel()
         try {
-            startForeground(NOTIFICATION_ID, buildNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+            // FOREGROUND_SERVICE_TYPE_MICROPHONE is API30+; on API29 use
+            // the plain two-arg form (manifest type is ignored there).
+            if (Build.VERSION.SDK_INT >= 30) {
+                startForeground(NOTIFICATION_ID, buildNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+            } else {
+                startForeground(NOTIFICATION_ID, buildNotification())
+            }
         } catch (t: Throwable) {
             // Mic FGS can be refused (background start / permission state) on
             // Android 14+; that must not take the desktop down with it.
@@ -2851,12 +2911,18 @@ class EchoMuseService : Service() {
                 android.util.Log.e("EchoMuse", "startForeground fallback refused", t2)
             }
         }
-        EchoMuseRuntime.initialize(this)
+        try { EchoMuseRuntime.initialize(this) } catch (t: Throwable) {
+            android.util.Log.e("EchoMuse", "runtime initialize failed", t)
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        EchoMuseRuntime.initialize(this)
-        EchoMuseRuntime.refreshPermissions()
+        try {
+            EchoMuseRuntime.initialize(this)
+            EchoMuseRuntime.refreshPermissions()
+        } catch (t: Throwable) {
+            android.util.Log.e("EchoMuse", "runtime start failed", t)
+        }
         return START_STICKY
     }
 

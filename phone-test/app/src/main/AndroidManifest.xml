@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools" package="io.github.kenny.homeview" android:versionCode="293" android:versionName="0.1.6-phone293">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools" package="io.github.kenny.homeview" android:versionCode="344" android:versionName="0.1.6-phone344">
     <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="33" tools:overrideLibrary="jp.nuits.muse.core,jp.nuits.muse.mediartc,jp.nuits.muse.wakeword" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- v334: ACTION_DELETE uninstall dialog is silently dropped without this -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
@@ -40,8 +42,9 @@
         <receiver android:name="dev.pro8.homeview.direct.ClockAlarmReceiver" android:exported="false" />
         <receiver android:name="dev.pro8.homeview.direct.TimerAlarmReceiver" android:exported="false" />
         <receiver android:name="dev.pro8.homeview.direct.BootReceiver" android:exported="false">
-            <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /><action android:name="android.intent.action.TIME_SET" /><action android:name="android.intent.action.TIMEZONE_CHANGED" /></intent-filter>
+            <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /><action android:name="android.intent.action.QUICKBOOT_POWERON" /><action android:name="com.htc.intent.action.QUICKBOOT_POWERON" /><action android:name="android.intent.action.TIME_SET" /><action android:name="android.intent.action.TIMEZONE_CHANGED" /></intent-filter>
         </receiver>
+        <service android:name="dev.pro8.homeview.direct.HomeGuardService" android:label="@string/home_guard_label" android:exported="true" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"><intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter><meta-data android:name="android.accessibilityservice" android:resource="@xml/home_guard_accessibility" /></service>
         <service android:name="dev.pro8.homeview.direct.AirPlayService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
         <service android:name="dev.pro8.homeview.direct.ReturnOverlayService" android:exported="false" android:foregroundServiceType="specialUse"><property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="return to desktop overlay" /></service>
         <provider android:name="dev.pro8.homeview.direct.LocalFileProvider" android:authorities="io.github.kenny.homeview.localfiles" android:exported="false" android:grantUriPermissions="true"><grant-uri-permission android:pathPrefix="/file/" /></provider>
@@ -53,7 +56,7 @@
         <activity android:name="dev.pro8.homeview.direct.HomeAssistantActivity" android:exported="false" android:screenOrientation="landscape" />
         <activity android:name="dev.pro8.homeview.direct.SetupActivity" android:exported="true" android:permission="android.permission.DUMP" android:screenOrientation="landscape" />
         <activity android:name="dev.pro8.homeview.direct.PowerKeySetupActivity" android:exported="true" android:permission="android.permission.DUMP" android:screenOrientation="landscape" />
-        <activity android:name="dev.pro8.homeview.direct.HomeActivity" android:exported="true" android:launchMode="singleTask" android:screenOrientation="landscape" android:windowSoftInputMode="adjustPan">
+        <activity android:name="dev.pro8.homeview.direct.HomeActivity" android:label="HomeView" android:icon="@drawable/pro8_icon" android:enabled="true" android:exported="true" android:launchMode="singleTask" android:screenOrientation="landscape" android:windowSoftInputMode="adjustPan">
             <!-- Pro8 SystemUI reads these activity flags on foreground changes.
                  HomeView owns its navigation; keep the OEM bottom/edge overlays
                  from intercepting the home indicator before WebView receives it. -->
@@ -63,10 +66,8 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.HOME" />
                 <category android:name="android.intent.category.DEFAULT" />
-            </intent-filter>
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.MONKEY" />
             </intent-filter>
         </activity>
         <activity android:name="jp.nuits.echomuse.ui.MainActivity" android:configChanges="orientation|screenSize|keyboard|keyboardHidden" android:exported="false" android:launchMode="singleTask" android:screenOrientation="landscape" android:windowSoftInputMode="adjustPan" />

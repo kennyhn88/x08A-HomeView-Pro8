@@ -69,6 +69,7 @@ public final class HomeActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         vendor = new LocalVendor(this);
+        HomeGuard.startService(this,false);
         if(!prefs().getBoolean("ha_setup_v41",false)){android.content.SharedPreferences.Editor edit=prefs().edit().putBoolean("ha_setup_v41",true);if(prefs().getString(HA,"").isEmpty())edit.putString(HA,DEFAULT_HA);edit.apply();}
         if (!prefs().contains("vendor_local_v1")) prefs().edit().putBoolean("vendor_local_v1", true).putBoolean("vendor_suspend", true).apply();
         getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON |
@@ -95,6 +96,21 @@ public final class HomeActivity extends Activity {
         // On phones with enlarged fonts textZoom inflated large text
         // (calendar icon date) out of its fixed-size box (v192).
         settings.setTextZoom(100);
+        // v309: correct scale before first paint. Design canvas is
+        // 1280x800; on the Xiaojingling (2000x1200, density 2) the CSS
+        // viewport starts at 1000x600 and the unscaled canvas painted
+        // cropped for seconds until JS scaling settled. Initial scale
+        // 78% makes the first viewport ~1280x800; the JS transform then
+        // fine-fits edge-to-edge. Landscape long/short sides are used
+        // because metrics may still be portrait during rotation.
+        try {
+            android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+            int lw = Math.max(dm.widthPixels, dm.heightPixels);
+            int sh = Math.min(dm.widthPixels, dm.heightPixels);
+            double fit = Math.min(lw / 1280.0, sh / 800.0) / dm.density;
+            int initial = (int) Math.round(fit * 100);
+            if (initial > 0 && initial != 100) webView.setInitialScale(initial);
+        } catch (RuntimeException ignored) {}
         settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(true);
         settings.setMediaPlaybackRequiresUserGesture(false);
@@ -207,7 +223,7 @@ public final class HomeActivity extends Activity {
             else if("muse-permissions".equals(action)){java.util.ArrayList<String> need=new java.util.ArrayList<>();if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED)need.add(android.Manifest.permission.RECORD_AUDIO);if(android.os.Build.VERSION.SDK_INT>=31){if(checkSelfPermission("android.permission.BLUETOOTH_CONNECT")!=android.content.pm.PackageManager.PERMISSION_GRANTED)need.add("android.permission.BLUETOOTH_CONNECT");if(checkSelfPermission("android.permission.BLUETOOTH_ADVERTISE")!=android.content.pm.PackageManager.PERMISSION_GRANTED)need.add("android.permission.BLUETOOTH_ADVERTISE");}if(checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)!=android.content.pm.PackageManager.PERMISSION_GRANTED)need.add(android.Manifest.permission.ACCESS_FINE_LOCATION);if(android.os.Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.NEARBY_WIFI_DEVICES")!=android.content.pm.PackageManager.PERMISSION_GRANTED)need.add("android.permission.NEARBY_WIFI_DEVICES");if(!need.isEmpty())requestPermissions(need.toArray(new String[0]),2621);}
             else if ("xiaomi-home".equals(action)) launchPackage("com.xiaomi.micolauncher", "小爱桌面不可用");
             else if ("carplay".equals(action)) launchPackage("com.shihab.diplay", "请先安装 DiPlay");
-            else if ("blbl".equals(action)) launchPackage("dev.pro8.blbl", "请先安装哔哩哔哩 Pro8 版");
+            else if ("blbl".equals(action)) launchBilibili();
             else if ("vinyl".equals(action)) launchPackage("dev.pro8.vinyl", "请先安装黑胶音乐");
             else if ("input-method".equals(action)) LocalInputMethod.show(this);
             else if ("input-method-preferences".equals(action)) launchPackage("org.fcitx.fcitx5.android", "请先安装小企鹅输入法");
@@ -221,10 +237,36 @@ public final class HomeActivity extends Activity {
                 Intent target=LocalLauncherStatus.homeSettings(this);
                 try{if(target!=null)startQuickActivity(target);else Toast.makeText(this,"请在系统设置中选择默认桌面",Toast.LENGTH_LONG).show();}catch(Exception e){Toast.makeText(this,"默认桌面设置暂时不可用",Toast.LENGTH_LONG).show();}
             }
+            else if ("home-guard".equals(action)) {
+                boolean on=HomeGuard.toggle(this);
+                Toast.makeText(this,on?"桌面守护已开启":"桌面守护已关闭",Toast.LENGTH_SHORT).show();
+                if(on)HomeGuard.startService(this,false);
+                notifyLocalRefresh();
+            }
+            else if ("home-guard-accessibility".equals(action)) {
+                try{startQuickActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));}
+                catch(Exception e){Toast.makeText(this,"无障碍设置不可用",Toast.LENGTH_LONG).show();}
+            }
+            else if ("home-guard-overlay".equals(action)) {
+                try{startQuickActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())));}
+                catch(Exception e){Toast.makeText(this,"悬浮窗设置不可用",Toast.LENGTH_LONG).show();}
+            }
             else if ("server-settings".equals(action)) showSettings();
             else if ("retry".equals(action)) openHome();
             else if ("android-settings".equals(action)) {try{startQuickActivity(new Intent(Settings.ACTION_SETTINGS));}catch(Exception e){Toast.makeText(this,"系统设置不可用",Toast.LENGTH_LONG).show();}}
-            else if ("installed-app".equals(action)||"app-details".equals(action)||"files-access".equals(action)||"files-select".equals(action)||"file-open".equals(action)) {
+            else if ("user-settings".equals(action)) {try{startQuickActivity(new Intent("android.settings.USER_SETTINGS"));}catch(Exception e){Toast.makeText(this,"多用户设置不可用",Toast.LENGTH_LONG).show();}}
+            else if ("lock-screen".equals(action)) {
+                /* Idle lock: guard accessibility first, device-admin
+                   force-lock (already used by the power-key setup) second. */
+                if (!HomeGuardService.lockScreen()) {
+                    boolean locked=false;
+                    try{android.app.admin.DevicePolicyManager policy=(android.app.admin.DevicePolicyManager)getSystemService(DEVICE_POLICY_SERVICE);
+                        android.content.ComponentName admin=new android.content.ComponentName(this,HomeViewAdmin.class);
+                        if(policy!=null&&policy.isAdminActive(admin)){policy.lockNow();locked=true;}}catch(Exception ignored){}
+                    if(!locked)Toast.makeText(this,"锁屏需要开启守护无障碍（设置-通用-守护无障碍）",Toast.LENGTH_LONG).show();
+                }
+            }
+            else if ("installed-app".equals(action)||"app-details".equals(action)||"uninstall-app".equals(action)||"files-access".equals(action)||"files-select".equals(action)||"file-open".equals(action)) {
                 if(!localPage(webView.getUrl()))return true;
                 try{
                     HomeViewApplication application=(HomeViewApplication)getApplication();Uri request=Uri.parse(url);
@@ -232,7 +274,7 @@ public final class HomeActivity extends Activity {
                         requestFileAccess();
                     }else if("file-open".equals(action))startQuickActivity(application.files().open(request.getQueryParameter("id")));
                     else {
-                        String pkg=request.getQueryParameter("package");Intent target="app-details".equals(action)?application.installedApps().details(pkg):application.installedApps().launch(pkg);
+                        String pkg=request.getQueryParameter("package");Intent target="app-details".equals(action)?application.installedApps().details(pkg):"uninstall-app".equals(action)?application.installedApps().uninstall(pkg):application.installedApps().launch(pkg);
                         if(target==null){Toast.makeText(this,"应用已停用或没有启动界面，可查看应用详情",Toast.LENGTH_LONG).show();return true;}
                         if("installed-app".equals(action))application.recentApps().external(pkg,"pro8://installed-app?package="+Uri.encode(pkg));
                         startQuickActivity(target);
@@ -248,6 +290,13 @@ public final class HomeActivity extends Activity {
             return true;
         }
         return !url.startsWith("file:///android_asset/");
+    }
+
+    private void launchBilibili() {
+        // Prefer the Pro8 build; fall back to stock Bilibili / HD / TV builds.
+        String[] candidates={"dev.pro8.blbl","tv.danmaku.bili","tv.danmaku.bilibilihd","com.xiaodianshi.tv.zyl"};
+        for(String pkg:candidates)if(getPackageManager().getLaunchIntentForPackage(pkg)!=null){launchPackage(pkg,"哔哩哔哩暂时无法打开");return;}
+        Toast.makeText(this,"请先安装哔哩哔哩",Toast.LENGTH_LONG).show();
     }
 
     private void launchPackage(final String packageName, final String error) {
@@ -280,7 +329,7 @@ public final class HomeActivity extends Activity {
         if (intent == null) { Toast.makeText(this, error, Toast.LENGTH_LONG).show(); return; }
         if (LocalVendor.PACKAGE.equals(packageName) && Settings.canDrawOverlays(this))
             startForegroundService(new Intent(this, ReturnOverlayService.class).putExtra("show_overlay", true));
-        String action=packageName.equals("dev.pro8.blbl")?"blbl":packageName.equals("dev.pro8.vinyl")?"vinyl":packageName.equals("com.rair.adbwifi")?"adb-wifi":packageName.equals("com.shihab.diplay")?"carplay":"";
+        String action=(packageName.equals("dev.pro8.blbl")||packageName.equals("tv.danmaku.bili")||packageName.equals("tv.danmaku.bilibilihd")||packageName.equals("com.xiaodianshi.tv.zyl"))?"blbl":packageName.equals("dev.pro8.vinyl")?"vinyl":packageName.equals("com.rair.adbwifi")?"adb-wifi":packageName.equals("com.shihab.diplay")?"carplay":"";
         if(!action.isEmpty())((HomeViewApplication)getApplication()).recentApps().external(packageName,"pro8://"+action);
         startQuickActivity(intent);
     }

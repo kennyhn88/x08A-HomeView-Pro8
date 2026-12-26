@@ -40,7 +40,7 @@
     if(!fast&&hostForeground&&!active&&!moving&&root.getAttribute('data-scene')==='desktop')homeCacheTimer=setTimeout(function(){homeCacheTimer=0;if(!active&&!swipe&&!nativeWork&&nativeAvailable())HVNativeMotion.cacheHome();},600);
   }
   var homeCacheTimer=0;var loadingCover=document.createElement('div');loadingCover.className='native-app-loading-cover';loadingCover.hidden=true;loadingCover.setAttribute('aria-hidden','true');document.body.appendChild(loadingCover);
-  function bindFrame(f){try{var doc=f.contentDocument;if(!doc)return;doc.addEventListener('pointerdown',function(){if(window.HVHomeIndicator)HVHomeIndicator.show();},true);
+  function bindFrame(f){try{var doc=f.contentDocument;if(!doc)return;if(f===music)bindMusicReturn(doc);doc.addEventListener('pointerdown',function(){if(window.HVHomeIndicator)HVHomeIndicator.show();},true);if(window.HVPinchHome)HVPinchHome.bind(doc);
     doc.addEventListener('click',function(e){var link=e.target.closest('a[href]');if(!link||link.hasAttribute('data-shelf')||(link.getAttribute('href')||'').charAt(0)==='#')return;var u=new URL(link.href,location.href);
       if(u.origin!==location.origin||u.pathname.indexOf('/frame/hv/')!==0)return;if(u.pathname==='/frame/hv/files/'){if(/Pro8HomeView/.test(navigator.userAgent))location.href='pro8://files';else if(window.HV)HV.toast('请在 Pro8 上打开文件管理器');return;}
       e.preventDefault();e.stopImmediatePropagation();open(u.pathname+u.search);
@@ -58,7 +58,7 @@
   document.addEventListener('pointerdown',function(){lastTouch=performance.now();},{capture:true,passive:true});document.addEventListener('pointermove',function(){lastTouch=performance.now();},{capture:true,passive:true});
   function musicFrame(){clearTimeout(musicWarmTimer);musicWarmTimer=0;if(!music)music=makeFrame('music','/frame/hv/music/?hosted=1');return music;}
   function setActive(kind){active=kind;try{if(window.HomeViewRecentApps){if(kind)recordRecent(kind==='music'?music:app,true);else HomeViewRecentApps.active('');}}catch(ignore){}[music,app].forEach(function(f){if(!f)return;var on=f===(kind==='music'?music:kind==='app'?app:null);f.classList.toggle('active',on);f.setAttribute('aria-hidden',String(!on));f.tabIndex=on?0:-1;});document.documentElement.classList.toggle('native-app-open',!!kind);visibility();if(window.HVHomeIndicator)HVHomeIndicator.scene();}
-  function homeNow(){appHistory=[];setActive('');warmHome();if(pendingDesktopEdit&&window.HVDesktopLayout){pendingDesktopEdit=false;HVDesktopLayout.enter();}if(window.HVClockBridge)HVClockBridge.open();}
+  function homeNow(){appHistory=[];setActive('');/* v344 (Kenny): returning home from an app (e.g. Muse voice page) must land on the first desktop page, not whichever page the icon sat on. */if(window.HVDesktopLayout&&HVDesktopLayout.pages.current()>0)HVDesktopLayout.pages.go(0);warmHome();if(pendingDesktopEdit&&window.HVDesktopLayout){pendingDesktopEdit=false;HVDesktopLayout.enter();}if(window.HVClockBridge)HVClockBridge.open();}
   function home(){if(window.HVRecentApps&&HVRecentApps.isOpen()){HVRecentApps.close();return;}if(!active&&window.HVDesktopLayout&&HVDesktopLayout.pages.current()>0){HVDesktopLayout.pages.go(0);return;}cancelSwipe();if(zoom&&zoom.type==='close'||nativeWork&&nativeWork.type==='close')return;stopZoom();if(fast){homeNow();return;}if(active){var f=active==='music'?music:app,to=anchorMatrix(origins[active]||originFor('/frame/hv/'+(active==='music'?'music':'home')+'/'));if(!nativeZoom(active,f,[0,0,1,1],to,'close',homeNow))runZoom(f,[0,0,1,1],to,'close',homeNow);}else homeNow();}
   function open(url,backing){cancelSwipe();stopZoom();var previous=active,u;try{u=new URL(url,location.origin);}catch(ignore){return;}if(u.origin!==location.origin||u.pathname.indexOf('/frame/hv/')!==0)return;
     if(u.pathname==='/frame/hv/timer/'||u.pathname==='/frame/hv/timer'){u.pathname='/frame/hv/clock/';u.searchParams.set('tab','timers');}
@@ -82,6 +82,7 @@
   }
   function paintSwipe(){
     if(!swipe)return;var p=Math.max(0,Math.min(1,swipe.p)),f=swipe.frame;
+    if(swipe.reverse)p=1-p;
     f.style.opacity=String(f.hvReady?p:0);
     if(!swipe.content||!swipe.content.parentNode)prepareSwipeContent(swipe);
     if(swipe.content)swipe.content.style.transform=reduced?'none':'translate3d('+(swipe.side*(1-p)*SCENE_TRAVEL)+'px,0,0)';
@@ -106,12 +107,124 @@
     prepareSwipeContent(current);document.documentElement.classList.add('native-app-transition');
     f.classList.add('is-entering');f.classList.toggle('is-loading',!f.hvReady);visibility();paintSwipe();return true;
   }
+  /* v310 (Kenny): in the music scene, swipe right-to-left to return to
+     the desktop home page -- the exact reverse of the desktop
+     left-to-right entry. Controls keep their own gestures: cover-art
+     track drag, lyrics scroll, seek/volume, buttons, library, menus
+     never start this gesture; v313 (Kenny): the MV/TV overlay itself
+     swipes home too -- commit closes the video (audio resumes) and
+     lands directly on the desktop home page. */
+  function beginMusicReturn(mv){
+    if(active!=='music'||swipe||zoom||nativeWork||homeDrag||!music||!music.hvReady)return false;
+    var current={kind:'music',frame:music,side:-1,p:0,reverse:true,mv:!!mv};swipe=current;
+    prepareSwipeContent(current);document.documentElement.classList.add('native-app-transition');
+    music.classList.add('is-entering');visibility();paintSwipe();return true;
+  }
+  function bindMusicReturn(doc){
+    if(doc.hvMusicReturnBound)return;doc.hvMusicReturnBound=true;
+    var g=null,blockClick=0;
+    /* v311 (Kenny, real device): v310 blocked 76% of the music page --
+       .cm-art-stage covers most of the screen, so excluding the whole
+       stage left almost nowhere to swipe; where it did start, areas
+       without touch-action:none let the browser take the gesture over
+       (pointercancel) after a little feedback. Now: touch events are
+       primary, a horizontal intent preventDefaults immediately, and
+       only the actual cover card / buttons / seek / volume / open
+       overlays are excluded. Lyrics stay vertical-scrollable; a clear
+       horizontal swipe over them returns home. */
+    function overlayOpen(){
+      return !!doc.querySelector('.cloud-music.library-open,.cm-modal,.cm-title-menu:not([hidden]),.cm-video-menu:not([hidden]),.cm-bili-list:not([hidden])');
+    }
+    function onCover(x,y){
+      var cards=doc.querySelectorAll('.cm-art-card');
+      for(var i=cards.length-1;i>=0;i--){
+        if(cards[i].style.opacity!==''&&+cards[i].style.opacity<.1)continue;
+        var r=cards[i].getBoundingClientRect();
+        if(x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom)return true;
+      }
+      return false;
+    }
+    function blocked(e,x,y){
+      if(active!=='music'||overlayOpen())return true;
+      var t=e.target;
+      if(t&&t.closest&&t.closest('button,a,input,textarea,select,[role="slider"],[data-seek],.cm-progress-wrap,.cm-volume,.cm-library,.cm-modal,.cm-bili-progress,.cm-bili-list'))return true;
+      /* v328 (Kenny): the vinyl shelf / book pages own horizontal
+         swipes for browsing records - never return home from there.
+         Home stays reachable via header/footer areas, pinch, and
+         the home indicator. */
+      if(t&&t.closest&&t.closest('.vv-shelf,.vv-book'))return true;
+      if(t&&t.closest&&t.closest('[data-art-stage]')&&onCover(x,y))return true;
+      return false;
+    }
+    function start(e,id,x,y){
+      if(blocked(e,x,y)){g=null;return;}
+      g={id:id,x:x,y:y,last:x,time:performance.now(),claimed:false,p:0,v:0,mv:!!doc.querySelector('.cm-bili-video:not([hidden])')};
+    }
+    function move(e,id,x,y){
+      if(!g||id!==g.id)return;
+      var dx=x-g.x,dy=y-g.y,now=performance.now();
+      if(!g.claimed){
+        if(Math.abs(dy)>14&&Math.abs(dy)>Math.abs(dx)*1.15){g=null;return;}
+        if(dx>-10||Math.abs(dx)<Math.abs(dy)*1.3)return;
+        /* Claim early and stop the browser stealing the touch. */
+        e.preventDefault();
+        if(dx>-16)return;
+        if(!beginMusicReturn(g.mv)){g=null;return;}
+        g.claimed=true;
+      }
+      var dt=(now-g.time)/1000;
+      if(dt>0.004)g.v=(g.last-x)/SCENE_TRAVEL/dt;
+      /* 1:1 with the finger: content travel = -dx design px. */
+      g.p=Math.max(0,Math.min(1,-dx/SCENE_TRAVEL));g.last=x;g.time=now;
+      moveSwipe(g.p);blockClick=Date.now()+450;e.preventDefault();e.stopPropagation();
+    }
+    function end(e,id,x,cancel){
+      if(!g||id!==g.id)return;var done=g;g=null;
+      if(!done.claimed)return;
+      done.p=Math.max(0,Math.min(1,(done.x-x)/SCENE_TRAVEL));moveSwipe(done.p);
+      if(performance.now()-done.time>120)done.v=0;
+      /* A normal quarter-screen swipe (~320 design px) always lands;
+         commit from ~55 design px with speed, ~85px slow. */
+      var commit=!cancel&&(done.p>.35||done.p>.22&&done.v>.55||done.p>.12&&done.v>1.4);
+      finishSwipe(commit,cancel?0:done.v);blockClick=Date.now()+450;
+      e.preventDefault();e.stopPropagation();
+    }
+    doc.addEventListener('touchstart',function(e){
+      if(e.touches.length!==1){g=null;return;}
+      var t=e.touches[0];start(e,t.identifier,t.clientX,t.clientY);
+    },{capture:true,passive:true});
+    doc.addEventListener('touchmove',function(e){
+      if(e.touches.length!==1)return;
+      var t=e.touches[0];move(e,t.identifier,t.clientX,t.clientY);
+    },{capture:true,passive:false});
+    doc.addEventListener('touchend',function(e){
+      var t=e.changedTouches[0];if(t)end(e,t.identifier,t.clientX,false);
+    },{capture:true,passive:false});
+    doc.addEventListener('touchcancel',function(e){
+      var t=e.changedTouches[0];if(t)end(e,t.identifier,t.clientX,true);
+    },{capture:true,passive:false});
+    /* Mouse/pen only; touch is handled above (no double claim). */
+    doc.addEventListener('pointerdown',function(e){
+      if(e.pointerType==='touch'||e.button&&e.button!==0||e.isPrimary===false)return;
+      start(e,e.pointerId,e.clientX,e.clientY);
+    },true);
+    doc.addEventListener('pointermove',function(e){
+      if(e.pointerType==='touch')return;move(e,e.pointerId,e.clientX,e.clientY);
+    },{capture:true,passive:false});
+    doc.addEventListener('pointerup',function(e){
+      if(e.pointerType!=='touch')end(e,e.pointerId,e.clientX,false);
+    },true);
+    doc.addEventListener('pointercancel',function(e){
+      if(e.pointerType!=='touch')end(e,e.pointerId,e.clientX,true);
+    },true);
+    doc.addEventListener('click',function(e){if(Date.now()<blockClick){e.preventDefault();e.stopImmediatePropagation();}},true);
+  }
   function moveSwipe(p){if(swipe&&!swipe.finishing){swipe.p=p;if(!swipeMoveRAF)swipeMoveRAF=requestAnimationFrame(function(){swipeMoveRAF=0;paintSwipe();});}}
   function endSwipe(current){
     if(swipe!==current)return;var commit=current.commit,kind=current.kind;
     // Commit the real scene in this task, before removing the gesture styles.
     // There is no snapshot hand-off and no intermediate desktop frame.
-    if(commit)setActive(kind);clearSwipe();if(!commit)warmHome();
+    if(commit&&current.reverse){if(current.mv){try{if(music&&music.contentWindow.HVBiliMV&&music.contentWindow.HVBiliMV.close)music.contentWindow.HVBiliMV.close();}catch(ignore){}}setActive('');warmHome();}else if(commit)setActive(kind);clearSwipe();if(!commit&&!current.reverse)warmHome();
   }
   function settleSwipe(current){
     if(swipe!==current||swipeRAF)return;clearTimeout(current.timer);
@@ -123,6 +236,8 @@
     }
     if(reduced){endSwipe(current);return;}
     var target=current.commit?1:0,from=current.p,start=performance.now(),duration=fast?110:current.commit?220:160;
+    // v310: if RAF stalls (backgrounded WebView), still land the scene.
+    current.timer=setTimeout(function(){if(swipe===current){current.p=target;paintSwipe();endSwipe(current);}},duration+250);
     function step(now){
       if(swipe!==current)return;var t=Math.max(0,Math.min(1,(now-start)/duration)),q=1-Math.pow(1-t,3);
       current.p=from+(target-from)*q;

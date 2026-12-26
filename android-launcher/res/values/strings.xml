@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_guard_label">HomeView 桌面守护</string>
+    <string name="home_guard_description">重启后华为桌面抢回前台时，自动切回 HomeView。只看当前前台应用，不读取屏幕内容。</string>
+</resources>

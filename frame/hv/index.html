@@ -20,14 +20,14 @@ html[data-desktop-layout="pending"] .layout-item{transition:none!important}
 html[data-desktop-wallpaper="pending"] .follow-wallpaper .desktop-wall{background-image:none;background-color:#000}
 </style>
 <link rel="stylesheet" href="/frame/hv/hv.css?v=95-perf">
-<link rel="stylesheet" href="/frame/hv/desktop/desktop.css?v=193"><link rel="stylesheet" href="/frame/hv/desktop/dock.css?v=153"><link rel="stylesheet" href="/frame/hv/desktop/pages.css?v=162"><link rel="stylesheet" href="/frame/hv/desktop/recent-apps.css?v=94">
+<link rel="stylesheet" href="/frame/hv/desktop/desktop.css?v=332"><link rel="stylesheet" href="/frame/hv/desktop/dock.css?v=329"><link rel="stylesheet" href="/frame/hv/desktop/pages.css?v=341"><link rel="stylesheet" href="/frame/hv/desktop/recent-apps.css?v=94">
 <link rel="stylesheet" href="/frame/hv/desktop/clock-bridge.css?v=76">
-<link rel="stylesheet" href="/frame/hv/home/glass.css?v=162"><link rel="stylesheet" href="/frame/hv/home/widget-controls.css?v=96"><link rel="stylesheet" href="/frame/hv/desktop/widget-glass.css?v=162">
-<link rel="stylesheet" href="/frame/hv/system/system.css?v=150"><link rel="stylesheet" href="/frame/hv/press-feedback.css?v=153"><script src="/frame/hv/scale-2000x1200.js?v=237"></script></head>
-<body class="follow-wallpaper" data-wallpaper-scope="desktop" data-wall="off" data-idle="off">
+<link rel="stylesheet" href="/frame/hv/home/glass.css?v=162"><link rel="stylesheet" href="/frame/hv/home/widget-controls.css?v=326"><link rel="stylesheet" href="/frame/hv/desktop/widget-glass.css?v=162">
+<link rel="stylesheet" href="/frame/hv/system/system.css?v=150"><link rel="stylesheet" href="/frame/hv/press-feedback.css?v=153"><script src="/frame/hv/scale-2000x1200.js?v=321"></script></head>
+<body class="follow-wallpaper" data-wallpaper-scope="desktop" data-wall="off">
 <div id="desktop-canvas">
   <div class="desktop-wall" aria-hidden="true"></div>
-  <header class="desktop-status"><div><time id="status-time">13:30</time><span id="status-date">10月20日 星期二</span></div><div class="status-right"><span>HomeView</span><img src="/frame/hv/desktop/assets/ion-wifi.svg" alt="无线网络"></div></header>
+  <header class="desktop-status"><div><time id="status-time">13:30</time><span id="status-date">10月20日 星期二</span></div><div class="status-right"><span>HomeView</span><span class="status-battery" id="status-battery" hidden role="img" aria-label="电量"><span class="battery-shell"><span class="battery-fill" id="status-battery-fill"></span><svg class="battery-bolt" viewBox="0 0 10 14" aria-hidden="true"><path d="M6 0 0 8h3.4L2.6 14 10 5.4H6.4z"/></svg><b id="status-battery-level">--</b></span><i class="battery-cap" aria-hidden="true"></i></span><img src="/frame/hv/desktop/assets/ion-wifi.svg" alt="无线网络"></div></header>
   <main class="desktop-content" aria-label="主屏幕">
     <section class="desktop-items" aria-label="应用与小组件" aria-busy="true">
       <div class="widget-group weather-group layout-item" data-layout="weather">
@@ -47,7 +47,7 @@ html[data-desktop-wallpaper="pending"] .follow-wallpaper .desktop-wall{backgroun
 
       <div class="widget-group photo-group layout-item" data-layout="photos"><button class="widget photo-widget is-empty" id="photo-open" aria-label="打开照片回忆"><img alt="" aria-hidden="true"><img alt="" aria-hidden="true"><span class="photo-caption"><small>连接照片来源</small><b>你的照片</b></span></button><span class="desktop-label">照片</span></div>
       <a class="app layout-item" data-layout="app-clock" id="clock-open" href="/frame/hv/clock/"><span class="app-icon clock-icon" aria-hidden="true"><svg class="clock-hands" viewBox="0 0 256 256" aria-hidden="true"><g class="clock-hand-hour" transform="rotate(304 128 128)"><path d="M128 130 V86" stroke="#000" stroke-opacity=".12" stroke-width="10" stroke-linecap="round"/><path d="M128 128 V84" stroke="#252528" stroke-width="9" stroke-linecap="round"/></g><g class="clock-hand-minute" transform="rotate(53 128 128)"><path d="M128 130 V46" stroke="#000" stroke-opacity=".12" stroke-width="10" stroke-linecap="round"/><path d="M128 128 V44" stroke="#252528" stroke-width="9.5" stroke-linecap="round"/><path d="M128 123 V50" stroke="#fff" stroke-opacity=".18" stroke-width="1.2" stroke-linecap="round"/></g><g class="clock-hand-second" transform="rotate(180 128 128)"><path d="M128 42 V141" stroke="#efb34e" stroke-width="2.2" stroke-linecap="round"/></g><circle cx="128" cy="128" r="5" fill="#efb34e"/><circle cx="128" cy="128" r="1.8" fill="#ffdf91"/></svg></span><span>时钟</span></a>
-      <button class="app layout-item" data-layout="app-calendar" data-panel="calendar"><span class="app-icon calendar-icon" aria-hidden="true"><svg class="calendar-face" viewBox="0 0 96 96" aria-hidden="true"><defs><clipPath id="calendar-icon-clip"><rect x="6" y="6" width="84" height="84" rx="19"/></clipPath></defs><image href="/frame/hv/desktop/assets/public-calendar-base.png?v=192" x="0" y="0" width="96" height="96"/><g clip-path="url(#calendar-icon-clip)"><text class="cal-weekday" x="48" y="30" text-anchor="middle" textLength="27" lengthAdjust="spacingAndGlyphs">周一</text><text class="cal-day" x="48" y="82" text-anchor="middle" textLength="30" lengthAdjust="spacingAndGlyphs">1</text></g></svg></span><span>日历</span></button>
+      <button class="app layout-item" data-layout="app-calendar" data-panel="calendar"><span class="app-icon calendar-icon" aria-hidden="true"><svg class="calendar-face" viewBox="0 0 96 96" aria-hidden="true"><defs><clipPath id="calendar-icon-clip"><rect x="6" y="6" width="84" height="84" rx="19"/></clipPath></defs><image href="/frame/hv/desktop/assets/public-calendar-base.png?v=192" x="0" y="0" width="96" height="96"/><g clip-path="url(#calendar-icon-clip)"><text class="cal-weekday" x="48" y="27" text-anchor="middle">周一</text><text class="cal-day" x="48" y="74" text-anchor="middle">1</text></g></svg></span><span>日历</span></button>
       <button class="app layout-item" data-layout="app-photos" data-panel="photos"><img class="app-icon" src="/frame/hv/desktop/assets/public-photos.png?v=189" alt=""><span>相册</span></button>
       <a class="app layout-item" data-layout="app-apps" href="/frame/hv/apps/"><img class="app-icon" src="/frame/hv/desktop/assets/public-apps.svg" alt=""><span>应用</span></a>
       <button class="app layout-item" data-layout="app-system" data-system-folder><span class="app-icon folder-preview ha-frost system-folder-preview"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span>系统应用</span></button>
@@ -58,7 +58,7 @@ html[data-desktop-wallpaper="pending"] .follow-wallpaper .desktop-wall{backgroun
       <a class="app layout-item" data-layout="app-home" href="/frame/hv/home/"><img class="app-icon" src="/frame/hv/desktop/assets/public-home.png?v=188" alt=""><span>家庭</span></a>
       <a class="app layout-item" data-layout="app-carplay" href="pro8://carplay"><img class="app-icon" src="/frame/hv/desktop/assets/carplay.png" alt=""><span>CarPlay</span></a>
       <a class="app layout-item" data-layout="app-blbl" href="pro8://blbl"><img class="app-icon" src="/frame/hv/desktop/assets/public-blbl.png?v=187" alt=""><span>哔哩哔哩</span></a>
-      <a class="app layout-item" data-layout="app-vinyl" href="/frame/hv/vinyl/"><img class="app-icon" src="/frame/hv/desktop/assets/public-vinyl.png?v=189" alt=""><span>黑胶音乐</span></a>
+      <a class="app layout-item" data-layout="app-vinyl" href="/frame/hv/vinyl/"><span class="app-icon vinyl-icon" aria-hidden="true"><img src="/frame/hv/desktop/assets/public-vinyl.png?v=189" alt=""><img class="vinyl-disc" src="/frame/hv/desktop/assets/public-vinyl-disc.png?v=325" alt=""><img src="/frame/hv/desktop/assets/public-vinyl-arm.png?v=325" alt=""></span><span>黑胶音乐</span></a>
       <div class="widget-group bilibili-group layout-item" data-layout="bilibili"><button class="widget bilibili-widget" id="bilibili-open" aria-label="打开哔哩哔哩"><span class="bilibili-backdrop" aria-hidden="true"></span><span class="bilibili-scrim" aria-hidden="true"></span><span class="bilibili-brand"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="4" y="8" width="24" height="18" rx="5"/><path d="m11 4 4 4m6-4-4 4M11 15v4m10-4v4"/></svg><span>bilibili</span></span><span class="bilibili-play-badge" aria-hidden="true">▶</span><span class="bilibili-copy"><small id="bilibili-widget-kicker">哔哩哔哩</small><strong id="bilibili-widget-title">发现新鲜好内容</strong><small id="bilibili-widget-status">点按打开</small></span><span class="bilibili-widget-arrow" aria-hidden="true">↗</span></button></div>
     </section>
   </main>
@@ -68,18 +68,21 @@ html[data-desktop-wallpaper="pending"] .follow-wallpaper .desktop-wall{backgroun
   <div id="desktop-toast" role="status" aria-live="polite"></div>
 </div>
 <script src="/frame/hv/launcher-policy.js?v=150"></script>
-<script src="/frame/hv/desktop/shortcuts.js?v=153"></script>
-<script src="/frame/hv/desktop/layout.js?v=261"></script>
+<script src="/frame/hv/desktop/vinyl-spin.js?v=325"></script>
+<script src="/frame/hv/desktop/shortcuts.js?v=334"></script>
+<script src="/frame/hv/desktop/layout.js?v=341"></script>
 <script src="/frame/hv/config.js"></script>
 <script src="/frame/shared/cond.js?v=2"></script>
-<script src="/frame/hv/hv.js?v=164"></script>
+<script src="/frame/hv/hv.js?v=343"></script>
 <script src="/frame/hv/desktop/native-motion.js?v=94-recents"></script>
-<script src="/frame/hv/desktop/native-host.js?v=283"></script>
-<script src="/frame/hv/app-ui/weather-data.js?v=177"></script><script src="/frame/hv/home/ha-data.js?v=161"></script><script src="/frame/hv/home/wallpaper.js?v=207"></script><script src="/frame/hv/music/music-session.js?v=145"></script><script src="/frame/hv/desktop/saved-cover.js?v=145"></script><script src="/frame/hv/desktop/photos-widget.js?v=153"></script><script src="/frame/hv/desktop/desktop.js?v=201"></script>
-<script src="/frame/hv/desktop/clock-bridge.js?v=76"></script>
-<script src="/frame/hv/desktop/home-gestures.js?v=157"></script>
+<script src="/frame/hv/desktop/native-host.js?v=344"></script>
+<script src="/frame/hv/app-ui/weather-data.js?v=177"></script><script src="/frame/hv/home/ha-data.js?v=161"></script><script src="/frame/hv/home/wallpaper.js?v=327"></script><script src="/frame/hv/music/music-session.js?v=145"></script><script src="/frame/hv/desktop/saved-cover.js?v=145"></script><script src="/frame/hv/desktop/photos-widget.js?v=153"></script><script src="/frame/hv/desktop/desktop.js?v=327"></script>
+<script src="/frame/hv/desktop/battery-status.js?v=332"></script>
+<script src="/frame/hv/desktop/pinch-home.js?v=323"></script>
+<script src="/frame/hv/desktop/clock-bridge.js?v=326"></script>
+<script src="/frame/hv/desktop/home-gestures.js?v=341"></script>
 <script src="/frame/hv/desktop/recent-apps.js?v=187"></script><script src="/frame/hv/desktop/home-indicator.js?v=128"></script>
-<script src="/frame/hv/desktop/bilibili-widget.js?v=153"></script>
-<script src="/frame/hv/system/installed-apps.js?v=150"></script><script src="/frame/hv/desktop/system-folder.js?v=153"></script>
+<script src="/frame/hv/desktop/bilibili-widget.js?v=323"></script>
+<script src="/frame/hv/system/installed-apps.js?v=150"></script><script src="/frame/hv/desktop/system-folder.js?v=341"></script>
 <script src="/frame/hv/press-feedback.js?v=153"></script></body>
 </html>

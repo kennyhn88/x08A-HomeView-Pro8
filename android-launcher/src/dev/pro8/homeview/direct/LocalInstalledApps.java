@@ -54,6 +54,16 @@ final class LocalInstalledApps {
     Intent details(String pkg)throws Exception{
         installed(pkg);return new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.fromParts("package",pkg,null));
     }
+    /** v311 (Kenny): the x on a pinned app uninstalls it via the system
+        confirmation dialog. System/preinstalled apps and HomeView itself
+        are refused here as well as in JS. */
+    Intent uninstall(String pkg)throws Exception{
+        ApplicationInfo info=installed(pkg);
+        if(pkg.equals(context.getPackageName()))throw new IllegalArgumentException("不能卸载 HomeView 本身");
+        if((info.flags&(ApplicationInfo.FLAG_SYSTEM|ApplicationInfo.FLAG_UPDATED_SYSTEM_APP))!=0)
+            throw new IllegalArgumentException("系统应用不能卸载");
+        return new Intent(Intent.ACTION_DELETE,Uri.fromParts("package",pkg,null));
+    }
     synchronized JSONObject state()throws Exception{
         if(cached==null){
             ArrayList<ApplicationInfo> list=new ArrayList<>(pm.getInstalledApplications(PackageManager.MATCH_DISABLED_COMPONENTS));
@@ -64,7 +74,7 @@ final class LocalInstalledApps {
                 if((info.flags&ApplicationInfo.FLAG_INSTALLED)==0||hidden(info.packageName))continue;
                 try{
                     boolean canLaunch=false;try{canLaunch=launch(info.packageName)!=null;}catch(Exception ignored){}
-                    result.put(NetEaseClient.obj("package",info.packageName,"name",label(info),"enabled",info.enabled,"launchable",canLaunch,"system",(info.flags&ApplicationInfo.FLAG_SYSTEM)!=0,"icon","/api/hv/installed-apps/icon?package="+Uri.encode(info.packageName)+"&v="+revision));
+                    result.put(NetEaseClient.obj("package",info.packageName,"name",label(info),"enabled",info.enabled,"system",(info.flags&(ApplicationInfo.FLAG_SYSTEM|ApplicationInfo.FLAG_UPDATED_SYSTEM_APP))!=0,"launchable",canLaunch,"icon","/api/hv/installed-apps/icon?package="+Uri.encode(info.packageName)+"&v="+revision));
                 }catch(Exception ignored){}
             }
             cached=result;
@@ -74,8 +84,8 @@ final class LocalInstalledApps {
     synchronized byte[] icon(String pkg)throws Exception{
         ApplicationInfo info=installed(pkg);byte[] found=icons.get(pkg);if(found!=null)return found;
         Drawable drawable=pm.getApplicationIcon(info);
-        Bitmap bitmap=Bitmap.createBitmap(64,64,Bitmap.Config.ARGB_8888);
-        try{drawable.setBounds(0,0,64,64);drawable.draw(new Canvas(bitmap));ByteArrayOutputStream out=new ByteArrayOutputStream();bitmap.compress(Bitmap.CompressFormat.PNG,100,out);found=out.toByteArray();icons.put(pkg,found);return found;}
+        Bitmap bitmap=Bitmap.createBitmap(192,192,Bitmap.Config.ARGB_8888);
+        try{drawable.setBounds(0,0,192,192);drawable.draw(new Canvas(bitmap));ByteArrayOutputStream out=new ByteArrayOutputStream();bitmap.compress(Bitmap.CompressFormat.PNG,100,out);found=out.toByteArray();icons.put(pkg,found);return found;}
         finally{bitmap.recycle();}
     }
 }

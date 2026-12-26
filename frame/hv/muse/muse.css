@@ -1,7 +1,7 @@
-*{box-sizing:border-box}html,body{margin:0;height:100%;background:#101418;color:#fff;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
-.muse-screen{position:relative;display:flex;width:1280px;height:800px;overflow:hidden;background:radial-gradient(900px 600px at 32% 38%,#2b4a5e 0,#16222c 55%,#101418 100%)}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101418;color:#fff;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+.muse-screen{position:relative;display:flex;width:100vw;height:100vh;height:100dvh;overflow:hidden;background:radial-gradient(900px 600px at 32% 38%,#2b4a5e 0,#16222c 55%,#101418 100%)}
 .muse-back{position:absolute;left:28px;top:24px;width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,.16);color:#fff;text-decoration:none;font-size:38px;line-height:46px;text-align:center;z-index:3}
-.muse-stage{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:40px}
+.muse-stage{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:40px}
 .muse-orb{display:flex;align-items:center;gap:10px;height:190px}
 .muse-orb i{display:block;width:26px;border-radius:14px;background:linear-gradient(180deg,#bfe6ff,#5aa7e8);height:52px;transition:height .35s ease}
 .muse-orb i:nth-child(2),.muse-orb i:nth-child(4){height:104px}
@@ -15,7 +15,7 @@
 .muse-caption{font-size:24px;margin:0;color:rgba(255,255,255,.72);min-height:34px;text-align:center;max-width:640px}
 .muse-talk{margin-top:18px;border:0;border-radius:999px;padding:20px 54px;font-size:28px;font-weight:600;color:#0d2233;background:#eaf6ff;cursor:pointer}
 .muse-talk:active{transform:scale(.97)}
-.muse-panel{width:430px;margin:28px 28px 28px 0;padding:30px;border-radius:30px;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.14);overflow:auto}
+.muse-panel{flex:0 1 430px;min-width:300px;margin:28px 28px 28px 0;padding:30px;border-radius:30px;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.14);overflow:auto}
 .muse-panel h2{margin:0 0 18px;font-size:32px}
 .muse-row{display:flex;justify-content:space-between;padding:14px 0;border-bottom:1px solid rgba(255,255,255,.12);font-size:22px}
 .muse-row span{color:rgba(255,255,255,.7)}
@@ -27,3 +27,27 @@
 .muse-steps{margin:24px 0 0;padding-left:24px;font-size:19px;line-height:1.55;color:rgba(255,255,255,.78)}
 .muse-note{font-size:22px;line-height:1.45;color:#ffd9a0;min-height:64px;background:rgba(255,217,160,.1);border:1px solid rgba(255,217,160,.35);border-radius:16px;padding:14px 16px}
 .muse-panel{scrollbar-width:none}.muse-panel::-webkit-scrollbar{display:none}
+
+/* Fluid layout (v307): Huawei 2000x1200 @ density 320 gives a ~1000x600
+   CSS viewport; the fixed 1280x800 canvas + zoom script left the panel
+   cut off on the right/bottom there. This page now fits the real
+   viewport at any density, no scale script. Compact sizes below
+   1100px CSS width (the Xiaojingling case). */
+@media (max-width:1100px){
+ .muse-stage{gap:8px;padding:24px}
+ .muse-orb{height:118px}.muse-orb i{width:20px;height:36px}
+ .muse-orb i:nth-child(2),.muse-orb i:nth-child(4){height:72px}
+ .muse-orb i:nth-child(3){height:108px}
+ .muse-stage h1{font-size:46px}.muse-state{font-size:23px}
+ .muse-caption{font-size:19px;min-height:26px;max-width:520px}
+ .muse-talk{margin-top:10px;padding:14px 42px;font-size:22px}
+ .muse-back{left:18px;top:16px;width:44px;height:44px;font-size:32px;line-height:39px}
+ .muse-panel{flex-basis:340px;min-width:290px;margin:18px 18px 18px 0;padding:22px;border-radius:24px}
+ .muse-panel h2{font-size:26px;margin-bottom:10px}
+ .muse-row{padding:10px 0;font-size:18px}
+ .muse-token-label{margin:16px 0 8px;font-size:17px}
+ .muse-panel input{padding:12px;font-size:17px}
+ .muse-actions button{padding:12px 6px;font-size:18px}
+ .muse-steps{margin-top:16px;font-size:16px;line-height:1.45}
+ .muse-note{font-size:18px;min-height:0}
+}

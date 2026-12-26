@@ -6,6 +6,7 @@ import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.AudioTrack
 import android.media.MediaRecorder
+import android.media.audiofx.AutomaticGainControl
 import jp.nuits.muse.protocol.RealtimeVoiceCall
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -169,6 +170,14 @@ class AndroidMic24kCapture {
                     minBuf * 2,
                 )
                 if (rec.state == AudioRecord.STATE_INITIALIZED) {
+                    // v317: Xiaojingling mic level ~0.002; enable AGC
+                    // when the device offers it.
+                    try {
+                        if (AutomaticGainControl.isAvailable()) {
+                            AutomaticGainControl.create(rec.audioSessionId)?.enabled = true
+                        }
+                    } catch (_: Exception) {
+                    }
                     return rec
                 }
                 rec.release()

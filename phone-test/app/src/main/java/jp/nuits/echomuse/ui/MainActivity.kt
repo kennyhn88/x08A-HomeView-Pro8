@@ -269,6 +269,7 @@ class MainActivity : Activity() {
     private lateinit var dateTextView: TextView
     private lateinit var pinnedNoticeView: TextView
     private lateinit var standbyNightBtn: TextView
+    private lateinit var wakeStatus: TextView
     private lateinit var standbyPrimaryCard: FrameLayout
     private lateinit var standbyAvatarImage: ImageView
     private lateinit var standbyAvatarVideo: TextureView
@@ -491,6 +492,13 @@ class MainActivity : Activity() {
     }
 
     private fun applyImmersiveFullscreen() {
+        if (Build.VERSION.SDK_INT < 30) {
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = (android.view.View.SYSTEM_UI_FLAG_FULLSCREEN
+                or android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                or android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
+            return
+        }
         window.insetsController?.let { ctrl ->
             ctrl.hide(WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars())
             ctrl.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
@@ -569,7 +577,7 @@ class MainActivity : Activity() {
     private fun TextView.icon(id: Int, size: Int, color: Int = Color.WHITE) {
         val image = getDrawable(id)!!.mutate()
         image.setTint(color)
-        image.setBounds(0, 0, size, size)
+        val px = (size * resources.displayMetrics.widthPixels / 960f).toInt(); image.setBounds(0, 0, px, px) // v314: scale icons to panel
         compoundDrawablePadding = 10
         setCompoundDrawables(image, null, null, null)
     }
@@ -584,9 +592,17 @@ class MainActivity : Activity() {
     }
 
     private fun roundButton(id: Int, description: String, action: () -> Unit) = label("", 1).apply {
-        background = roundedBg(0x12FFFFFF, 27f, 0x2BFFFFFF, 1)
-        icon(id, 26)
-        setPadding(14, 0, 14, 0)
+        // v318: icon as centred background layer (compound drawable
+        // sat up-left of the empty text on device).
+        val px = (26 * resources.displayMetrics.widthPixels / 960f).toInt()
+        val side = (54 * resources.displayMetrics.widthPixels / 960f).toInt()
+        val inset = ((side - px) / 2).coerceAtLeast(0)
+        val img = getDrawable(id)!!.mutate(); img.setTint(Color.WHITE)
+        background = android.graphics.drawable.LayerDrawable(arrayOf(roundedBg(0x12FFFFFF, 56f, 0x2BFFFFFF, 1), img)).apply {
+            setLayerInset(1, inset, inset, inset, inset)
+        }
+        gravity = Gravity.CENTER
+        setPadding(0, 0, 0, 0)
         contentDescription = description
         setOnClickListener { action() }
     }
@@ -655,17 +671,20 @@ class MainActivity : Activity() {
             micState = label("", 17, true).apply { setPadding(12, 0, 0, 0) }
             addView(micState)
         }
-        panel.place(brand, 40, 28, 310, 54)
+        panel.place(brand, 40, 28, 240, 54)
+        // v315: home (house icon only) before moon; the old wide
+        // "返回桌面" button at x=492 was covered by the portrait
+        // frame (starts ~x=487). Three round buttons end at x=466.
+        val homeBtn = roundButton(R.drawable.ic_home, "返回桌面") { exitToDesktop() }
+        panel.place(homeBtn, 288, 46, 54, 45)
         standbyNightBtn = roundButton(R.drawable.ic_moon, "夜间模式") { EchoMuseRuntime.toggleNightDim() }
-        panel.place(standbyNightBtn, 356, 28, 54, 54)
+        panel.place(standbyNightBtn, 350, 46, 54, 45)
         val gear = roundButton(R.drawable.ic_gear, "设置") {
             walk.stop()
             renderSettings(EchoMuseRuntime.state.value)
             settingsOverlay.visibility = View.VISIBLE
         }
-        panel.place(gear, 424, 28, 54, 54)
-        val exitBtn = label("‹ 返回桌面", 20, true).apply { background = roundedBg(0x12FFFFFF, 27f, 0x2BFFFFFF, 1); setOnClickListener { exitToDesktop() } }
-        panel.place(exitBtn, 40, 82, 170, 48)
+        panel.place(gear, 412, 46, 54, 45)
         val clock = FrameLayout(context).apply {
             clockTextView = label("", 144).apply {
                 typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
@@ -702,7 +721,7 @@ class MainActivity : Activity() {
         }
         portrait.addView(standbyPrimaryCard, MATCH_PARENT, MATCH_PARENT)
         standbyAvatarImage = ImageView(context).apply {
-            scaleType = ImageView.ScaleType.CENTER_CROP
+            scaleType = ImageView.ScaleType.MATRIX
             setBackgroundColor(Color.WHITE)
         }
         standbyPrimaryCard.addView(standbyAvatarImage, MATCH_PARENT, MATCH_PARENT)
@@ -718,7 +737,12 @@ class MainActivity : Activity() {
             setOnClickListener { standbyPrimaryCard.performClick() }
         }
         panel.place(talk, 40, 372, 438, 74)
-        walk = StandbyMotion(panel, lake, shade, portrait, clock, talk, listOf(gear, standbyNightBtn, brand))
+        wakeStatus = label("", 15).apply {
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            setTextColor(0xFFB4C1DF.toInt())
+        }
+        panel.place(wakeStatus, 40, 448, 438, 28)
+        walk = StandbyMotion(panel, lake, shade, portrait, clock, talk, listOf(homeBtn, gear, standbyNightBtn, brand))
     }
 
     private fun buildCallLayout() = FrameLayout(this).apply {
@@ -728,9 +752,13 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             icon(R.drawable.ic_wave, 34, mint)
         }
-        place(callName, 484, 28, 276, 54)
-        callMode = label("", 18).apply { setTextColor(0xFFB4C1DF.toInt()); gravity = Gravity.END or Gravity.CENTER_VERTICAL }
-        place(callMode, 768, 28, 152, 54)
+        place(callName, 484, 28, 200, 54)
+        // v315: "视频通話 • LIVE" wrapped to two lines at 152 wide.
+        callMode = label("", 16).apply {
+            setTextColor(0xFFB4C1DF.toInt()); gravity = Gravity.END or Gravity.CENTER_VERTICAL
+            isSingleLine = true; maxLines = 1
+        }
+        place(callMode, 692, 28, 228, 54)
         callVideoStatus = label("", 14).apply { setTextColor(0xFFFFD38A.toInt()); gravity = Gravity.START or Gravity.CENTER_VERTICAL }
         place(callVideoStatus, 484, 56, 436, 32)
         val orb = GradientDrawable().apply {
@@ -789,7 +817,7 @@ class MainActivity : Activity() {
         callBodyFrame.addView(videoBackdrop, MATCH_PARENT, MATCH_PARENT)
         callBodyFrame.addView(callLiveVideoView, MATCH_PARENT, MATCH_PARENT)
         callAvatarImage = ImageView(context).apply {
-            scaleType = ImageView.ScaleType.CENTER_CROP
+            scaleType = ImageView.ScaleType.MATRIX
             setBackgroundColor(Color.WHITE)
         }
         callBodyFrame.addView(callAvatarImage, MATCH_PARENT, MATCH_PARENT)
@@ -803,7 +831,11 @@ class MainActivity : Activity() {
         }
         place(callHeaderText, 484, 88, 436, 58)
         captionScrollView = ScrollView(context).apply {
-            setPadding(0, 6, 0, 6)
+            // v315: captions must never be an invisible empty area.
+            setPadding(18, 12, 18, 12)
+            isFillViewport = true
+            background = roundedBg(0x2EFFFFFF, 24f, 0x33FFFFFF, 1)
+            visibility = View.VISIBLE
             isVerticalScrollBarEnabled = true
             setOnTouchListener { _, ev ->
                 if (ev.action == MotionEvent.ACTION_MOVE || ev.action == MotionEvent.ACTION_DOWN) {
@@ -814,9 +846,11 @@ class MainActivity : Activity() {
                 false
             }
             captionTextView = TextView(context).apply {
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f)
-                setLineSpacing(dp(6).toFloat(), 1.15f)
                 setTextColor(0xFFFFFFFF.toInt())
+                setTextSize(TypedValue.COMPLEX_UNIT_PX, 44f)
+                setLineSpacing(10f, 1.15f)
+                visibility = View.VISIBLE
+                text = "字幕准备中…"
             }
             addView(captionTextView, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         }
@@ -891,7 +925,7 @@ class MainActivity : Activity() {
         setBackgroundColor(0xFF11172E.toInt())
         visibility = View.GONE
         isClickable = true
-        place(label("设置", 30, true), 40, 28, 62, 54)
+        place(label("设置", 30, true).apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL; maxLines = 1 }, 40, 28, 120, 54)
         place(roundButton(R.drawable.ic_close, "关闭") { overlay.visibility = View.GONE }, 866, 28, 54, 54)
         fun row(title: String, y: Int): LinearLayout {
             val line = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
@@ -910,7 +944,7 @@ class MainActivity : Activity() {
             return button
         }
         val modes = row("通话模式", 82)
-        modeButtons = listOf("语音", "视频").mapIndexed { index, name ->
+        modeButtons = listOf("语音（有字幕）", "视频（无字幕）").mapIndexed { index, name ->
             modes.option(name) {
                 if (EchoMuseRuntime.state.value.videoCallEnabled != (index == 1)) EchoMuseRuntime.toggleVideoCallMode()
             }
@@ -938,8 +972,8 @@ class MainActivity : Activity() {
         val token = row("SDK Token", 378)
         tokenStatus = label("", 17).apply { setTextColor(0xFFB4C1DF.toInt()) }
         token.addView(tokenStatus)
-        wakeDebug = label("", 16).apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL; setTextColor(0xFFB4C1DF.toInt()) }
-        place(wakeDebug, 40, 440, 700, 52)
+        wakeDebug = label("", 14).apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL; setTextColor(0xFFB4C1DF.toInt()) }
+        place(wakeDebug, 40, 418, 880, 56)
         val exitRow = label("‹ 返回桌面", 20, true).apply { background = roundedBg(0x12FFFFFF, 24f, 0x2BFFFFFF, 1); setOnClickListener { exitToDesktop() } }
         place(exitRow, 760, 446, 160, 34)
         token.option("更改") {
@@ -1100,6 +1134,19 @@ class MainActivity : Activity() {
             if (blocked || st.errorSeverity != ErrorSeverity.NONE) talk.setCompoundDrawables(null, null, null, null)
             else talk.icon(R.drawable.ic_mic, 30, ink)
         }
+        // v315: wake state always visible on standby, with the
+        // exact reason when not listening (no silent degrade).
+        wakeStatus.text = when {
+            st.wakeListeningActive ->
+                "Hey Muse 唤醒已启用 · 电量${"%.3f".format(st.micLevel)} 分数${"%.3f".format(st.lastWakeScore)} 增益${"%.0f".format(st.wakeGain)}x"
+            st.wakeError.isNotEmpty() -> "唤醒未启用：${st.wakeError}"
+            !st.hasMicPermission -> "唤醒未启用：麦克风未授权"
+            !st.wakeWordEnabled -> "唤醒未启用：设置里已关闭"
+            !st.isPaired -> "唤醒未启用：未配对"
+            st.hardwareMicMuted -> "唤醒未启用：麦克风被硬件静音"
+            else -> "唤醒启动中…"
+        }
+        wakeStatus.setTextColor(if (st.wakeListeningActive) mint else 0xFFFFD38A.toInt())
         if (micState.tag != muted) {
             micState.tag = muted
             micState.text = if (muted) "麦克风关" else ""
@@ -1110,15 +1157,17 @@ class MainActivity : Activity() {
         }
         if (standbyNightBtn.tag != st.nightDimEnabled) {
             standbyNightBtn.tag = st.nightDimEnabled
-            standbyNightBtn.icon(if (st.nightDimEnabled) R.drawable.ic_sun else R.drawable.ic_moon, 26)
+            // v318 icon baked into background layer
             standbyNightBtn.contentDescription = if (st.nightDimEnabled) "正常亮度" else "夜间模式"
         }
         pinnedNoticeView.text = st.pinnedNotice.ifEmpty { if (!st.linkConnected) st.linkStatusText else "" }
         val hasAvatar = st.errorSeverity == ErrorSeverity.NONE && st.avatarAssets.hasAnyMedia
         standbyPrimaryTitle.visibility = if (hasAvatar) View.GONE else View.VISIBLE
         if (hasAvatar) {
-            if (loadedStillBitmap != null) {
-                standbyAvatarImage.setImageBitmap(loadedStillBitmap)
+            // v317: single layer only. Still (tie framing) under the
+            // idle clip (full body to belt) showed ghost pants.
+            if (loadedStillBitmap != null && st.avatarAssets.idleClip == null) {
+                if (standbyAvatarImage.tag !== loadedStillBitmap) { standbyAvatarImage.tag = loadedStillBitmap; standbyAvatarImage.setImageBitmap(loadedStillBitmap); applyAvatarStillMatrix(standbyAvatarImage, loadedStillBitmap!!) }
                 standbyAvatarImage.visibility = View.VISIBLE
             } else {
                 standbyAvatarImage.visibility = View.GONE
@@ -1204,19 +1253,32 @@ class MainActivity : Activity() {
             else -> assets.idleClip
         }
         showClip(callAvatarVideo, clip, assets)
-        val still = !live && loadedStillBitmap != null
-        if (still) callAvatarImage.setImageBitmap(loadedStillBitmap)
+        val still = !live && clip == null && loadedStillBitmap != null // v317 single layer, no ghost overlay
+        if (still && callAvatarImage.tag !== loadedStillBitmap) { callAvatarImage.tag = loadedStillBitmap; callAvatarImage.setImageBitmap(loadedStillBitmap); applyAvatarStillMatrix(callAvatarImage, loadedStillBitmap!!) }
         callAvatarImage.visibility = if (still) View.VISIBLE else View.GONE
-        breathe(callAvatarImage, still && clip == null)
+        breathe(callAvatarImage, false) // v314: no scale, keep tie/hands framing
         val visualize = !live && !still && clip == null
         stageVisualizer.visibility = if (visualize) View.VISIBLE else View.GONE
         if (visualize) stageVisualizer.updateState(st.callPhase, st.micRms)
+        // v315: always show something in the caption area during a
+        // call (status until the first transcript delta arrives),
+        // and force-sync the view text so a stale lastRendered
+        // value can never leave the area blank.
         val transcript = st.transcriptText.ifBlank {
-            if (st.callPhase == CallPhase.LISTENING) "请说话。" else ""
+            when (st.callPhase) {
+                CallPhase.CONNECTING, CallPhase.WAKING_VM -> "连接中，字幕准备中…"
+                CallPhase.LISTENING -> "正在聆听，请说话。"
+                CallPhase.THINKING -> "正在思考…"
+                CallPhase.SPEAKING -> if (st.videoCallEnabled) "Muse 正在说话（视频通话通道不下发字幕，已收字幕事件 ${st.transcriptDeltaCount} 条；切到语音模式有字幕）" else "Muse 正在说话，字幕事件已收 ${st.transcriptDeltaCount} 条…"
+                CallPhase.IDLE -> "字幕准备中…"
+            }
         }
-        if (transcript != lastRenderedTranscript) {
+        captionScrollView.visibility = View.VISIBLE
+        captionTextView.visibility = View.VISIBLE
+        if (transcript != lastRenderedTranscript || captionTextView.text.toString() != transcript) {
             lastRenderedTranscript = transcript
             captionTextView.text = transcript
+            captionTextView.requestLayout()
             if (!userScrolledUp) captionScrollView.post { captionScrollView.fullScroll(View.FOCUS_DOWN) }
         }
         bargeInBtn.visibility = if (st.callPhase == CallPhase.SPEAKING) View.VISIBLE else View.GONE
@@ -1305,7 +1367,7 @@ class MainActivity : Activity() {
         sensitivityButtons.forEach { (level, button) -> button.selectOption(level == st.wakeSensitivity) }
         modeButtons.forEachIndexed { i, button -> button.selectOption((i == 1) == st.videoCallEnabled) }
         tokenStatus.text = if (st.hasSdkToken) "已注册" else "未注册"
-        wakeDebug.text = "头像：模式=${if(st.videoCallEnabled)"视频" else "语音"} 实时=${if(st.liveVideoActive)"${st.liveVideoWidth}x${st.liveVideoHeight}" else "无"} 静图=${if(st.avatarAssets.stillFile!=null)"有" else "无"} 待机片=${if(st.avatarAssets.idleClip!=null)"有" else "无"} 思考片=${if(st.avatarAssets.workingClip!=null)"有" else "无"} 通道=${st.videoTransport.ifEmpty{"-"}} 收帧=${st.videoFramesReceived} Surface=${if(st.videoSurfaceAttached)"有" else "无"}\n唤醒调试：服务=${if(st.wakeListeningActive)"监听中" else "未监听"} 麦克风=${if(st.hasMicPermission)"已授权" else "未授权"} 电量=${"%.3f".format(st.micLevel)} 分数=${"%.3f".format(st.lastWakeScore)} 时间=${if(st.lastWakeAtMs>0) java.text.SimpleDateFormat("HH:mm:ss").format(java.util.Date(st.lastWakeAtMs)) else "-"} 错误=${st.wakeError.ifEmpty{"无"}}"
+        wakeDebug.text = "头像：模式=${if(st.videoCallEnabled)"视频" else "语音"} 实时=${if(st.liveVideoActive)"${st.liveVideoWidth}x${st.liveVideoHeight}" else "无"} 静图=${if(st.avatarAssets.stillFile!=null)"有" else "无"} 待机片=${if(st.avatarAssets.idleClip!=null)"有" else "无"} 思考片=${if(st.avatarAssets.workingClip!=null)"有" else "无"} 通道=${st.videoTransport.ifEmpty{"-"}} 收帧=${st.videoFramesReceived} Surface=${if(st.videoSurfaceAttached)"有" else "无"}\n唤醒调试：服务=${if(st.wakeListeningActive)"监听中" else "未监听"} 麦克风=${if(st.hasMicPermission)"已授权" else "未授权"} 电量=${"%.3f".format(st.micLevel)} 增益=${"%.0f".format(st.wakeGain)}x 分数=${"%.3f".format(st.lastWakeScore)} 时间=${if(st.lastWakeAtMs>0) java.text.SimpleDateFormat("HH:mm:ss").format(java.util.Date(st.lastWakeAtMs)) else "-"} 错误=${st.wakeError.ifEmpty{"无"}}"
         pairStatus.text = st.bleName + " ・ " + if (st.isPaired) st.linkStatusText else "未连接"
     }
 
@@ -1396,30 +1458,55 @@ class MainActivity : Activity() {
         player?.release()
     }
 
+    // v315: Kenny on device: v314's 1.12x zoom cropped both arms.
+    // He wants the arm outer edges right at the frame's left/right
+    // edges -- not cut, and not floating with big white gaps.
+    // Target content width = 97% of frame width (1.5% safety margin
+    // each side, ~15px on the 970px frame), top anchored so the
+    // bottom stays at chest/tie. Zoom is capped at 1.176 so at
+    // least ~85% of the source height stays visible (never back
+    // to head-to-neck) for narrow portrait streams.
     private fun applyAspectFitMatrix(view: TextureView, videoW: Int, videoH: Int) {
         val vw = view.width.toFloat()
         val vh = view.height.toFloat()
         if (vw <= 0f || vh <= 0f || videoW <= 0 || videoH <= 0) return
         val videoAspect = videoW.toFloat() / videoH.toFloat()
         val viewAspect = vw / vh
+        val zoom = minOf(0.97f * viewAspect / videoAspect, 1.38f) // v317 Kenny: enlarge, arms to frame sides
         val scaleX: Float
         val scaleY: Float
-        // v281: aspect-FILL the square frame width so shoulders/arms
-        // span the left/right edges. Portrait source overflows
-        // vertically; anchor near the top (pivot 2% height) so head,
-        // shoulders and arms stay, crop falls below the waist.
         if (videoAspect > viewAspect) {
-            scaleX = videoAspect / viewAspect
-            scaleY = 1f
+            scaleX = zoom * 1.10f
+            scaleY = zoom * viewAspect / videoAspect
         } else {
-            scaleX = 1f
-            scaleY = viewAspect / videoAspect
+            scaleX = zoom * videoAspect / viewAspect * 1.10f
+            scaleY = zoom
         }
         val m = Matrix()
-        m.setScale(scaleX, scaleY, vw / 2f, vh * 0.02f)
+        m.setScale(scaleX, scaleY, vw / 2f, 0f); m.postTranslate(0f, vh * 0.07f) // v318 figure down, no blank below waist
         view.setTransform(m)
     }
 
+    // v315: still avatar. Source geometry (square full body):
+    // arm outer edges x=35.7%/64.3%, head top ~4%, tie tip ~46%.
+    // Arm-span-to-frame-edge would zoom 3.39x and cut at the neck,
+    // so the still keeps Kenny's tie/chest bottom: visible source
+    // height 44.5% (bottom at ~47.5%, tie tip), arms complete
+    // with ~17% margins. The LIVE stream (upper-body source,
+    // arms near its edges) is the one aligned to the frame edges
+    // above. Same still framing standby and call.
+    private fun applyAvatarStillMatrix(view: ImageView, bmp: Bitmap) {
+        fun apply() {
+            val vw = view.width.toFloat(); val vh = view.height.toFloat()
+            if (vw <= 0f || vh <= 0f || bmp.width <= 0 || bmp.height <= 0) return
+            val scale = vh / (0.445f * bmp.height)
+            val dx = (vw - bmp.width * scale) / 2f
+            val dy = 0.04f * vh // v318 figure down
+            val m = Matrix(); m.setScale(scale, scale); m.postTranslate(dx, dy)
+            view.imageMatrix = m
+        }
+        if (view.width > 0) apply() else view.post { apply() }
+    }
     private fun roundedOutline(radiusPx: Float): ViewOutlineProvider = object : ViewOutlineProvider() {
         override fun getOutline(view: View, outline: Outline) {
             outline.setRoundRect(0, 0, view.width, view.height, radiusPx)

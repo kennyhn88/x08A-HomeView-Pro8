@@ -115,3 +115,39 @@
 
 .vinyl-skin .vv-root .vv-sync{position:absolute;top:2.7vh;right:calc(2vw + 46px);min-width:100px;height:46px;padding:0 14px;border-radius:28px;background:#ffffff82;border:1px solid #fff8;font-size:17px;white-space:nowrap}
 .vinyl-skin .vv-root .vv-sync:disabled{opacity:.55}
+
+/* v328 (Kenny): shelf header text + bottom player capsule enlarged
+   for the 2000x1200 panel (CSS viewport 1000x600). */
+.vv-status{font-size:2vh}
+.vv-status img{width:22px;height:20px}
+.vinyl-skin .vv-root .vv-circle{width:64px;height:64px;font-size:38px}
+.vv-circle img{width:36px;height:36px}
+.vv-wave,.vv-search{top:2.2vh}
+.vv-tabs{top:2.2vh;height:64px;border-radius:36px;padding:3px}
+.vinyl-skin .vv-root .vv-tabs button{height:58px;padding:0 30px;font-size:25px;border-radius:32px}
+.vinyl-skin .vv-root .vv-sync{top:2.2vh;right:calc(2vw + 64px);min-width:148px;height:64px;padding:0 22px;border-radius:36px;font-size:25px}
+.vinyl-skin .vv-root .vv-mini{width:740px;max-width:92vw;height:82px;padding:8px 18px;gap:14px;border-radius:46px;bottom:2.2vh}
+.vinyl-skin .vv-root .vv-mini button{height:64px}
+.vv-mini img{width:38px;height:38px}
+.vv-mini-wave{width:58px;flex:0 0 58px}
+.vinyl-skin .vv-root .vv-mini-info{gap:16px}
+.vv-mini .vv-mini-info>img{width:54px;height:54px}
+.vv-mini-info b{font-size:24px}
+.vv-mini-info small{font-size:20px}
+.vv-mini-toggle,.vv-mini-list{width:56px;flex:0 0 56px}
+.vv-mini-toggle img{width:32px;height:32px}
+
+/* v329 (Kenny): book tracklist text enlarged for 2000x1200.
+   Row height stays 10% of 44.5vh (~26.7 CSS px at 600 viewport);
+   17px title fits one line, ellipsis guards long names. */
+.vinyl-skin .vv-root .vv-page-rows button{gap:12px;font-size:17px}
+.vv-page-rows button small{font-size:14px;flex:0 0 24px}
+.vv-page-rows button span{font-size:14px}
+.vv-book-count{font-size:15px}
+
+/* v330 (Kenny): tracklist one size up again, no bold. */
+.vinyl-skin .vv-root .vv-page-rows button{font-size:19px;font-weight:400}
+.vv-page-rows button b{font-weight:400}
+.vv-page-rows button small{font-size:16px;font-weight:400;flex:0 0 27px}
+.vv-page-rows button span{font-size:16px;font-weight:400}
+.vv-book-count{font-size:17px;font-weight:400}

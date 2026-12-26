@@ -54,12 +54,13 @@
   if(name!=='collage')return '/frame/hv/faces/thumbs/'+name+'.jpg?v=198';
   return stored()||(empty||(empty=compose([],{x:0,y:0},false)));
  }
- function custom(name){return name==='photos'||name==='photo'||name==='island'||name==='numerals';}
+ function custom(name){return name==='photos'||name==='photo'||name==='island'||name==='numerals'||name==='flip';}
  function wall(){var value;try{value=JSON.parse(localStorage.getItem('hv-app-wall:lockscreen')||'null');}catch(ignore){}return value||{t:'color',c:'#000000'};}
  function render(container,name){
   container.innerHTML='';if(!custom(name)){var im=new Image();im.alt='';im.draggable=false;im.src=url(name);container.appendChild(im);return;}
   var shell=document.createElement('div'),surface=document.createElement('div');shell.className='clock-custom-preview';surface.className='clock-custom-surface';surface.setAttribute('aria-hidden','true');shell.appendChild(surface);container.appendChild(shell);
   if(name==='numerals'&&window.HVNumerals){HVNumerals.mount(surface);return;}
+  if(name==='flip'&&window.HVFlip){HVFlip.preview(surface);return;}
   if(name==='island'&&window.HVIsland){HVIsland.preview(surface);return;}
   if(name==='photos'||name==='photo'){
    var w=wall(),a=HVWallpaper.appearance(w),n=HV.local();surface.classList.add('clock-wallpaper-preview');surface.style.backgroundImage=a.wall;surface.classList.toggle('is-light',HVWallpaper.isLight(w));var time=document.createElement('b'),date=document.createElement('span');time.textContent=HV.pad(n.h)+':'+HV.pad(n.mi);date.textContent=n.mo+'月'+n.d+'日 '+['星期日','星期一','星期二','星期三','星期四','星期五','星期六'][n.dow];surface.appendChild(time);surface.appendChild(date);return;

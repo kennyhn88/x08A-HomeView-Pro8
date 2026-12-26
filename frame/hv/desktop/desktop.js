@@ -10,7 +10,7 @@
     var icon=document.querySelector('.weather-condition img'),src=W.icon(w&&w.code,night?0:1);
     if(icon.getAttribute('src')!==src)icon.src=src;
   }
-  function clock(){if(!HV.canWork())return;weatherTheme();var t=HV.local();byId('status-time').textContent=HV.pad(t.h)+':'+HV.pad(t.mi);byId('weather-time').textContent=HV.pad(t.h)+':'+HV.pad(t.mi);byId('status-date').textContent=t.mo+'月'+t.d+'日 '+['星期日','星期一','星期二','星期三','星期四','星期五','星期六'][t.dow];var cws=document.querySelectorAll('.calendar-icon .cal-weekday'),cds=document.querySelectorAll('.calendar-icon .cal-day'),ci;for(ci=0;ci<cws.length;ci++)cws[ci].textContent=['周日','周一','周二','周三','周四','周五','周六'][t.dow];for(ci=0;ci<cds.length;ci++){cds[ci].textContent=t.d;cds[ci].setAttribute('textLength',t.d>9?'56':'30');}HVPhotoWidget.tick();}
+  function clock(){if(!HV.canWork())return;weatherTheme();var t=HV.local();byId('status-time').textContent=HV.pad(t.h)+':'+HV.pad(t.mi);byId('weather-time').textContent=HV.pad(t.h)+':'+HV.pad(t.mi);byId('status-date').textContent=t.mo+'月'+t.d+'日 '+['星期日','星期一','星期二','星期三','星期四','星期五','星期六'][t.dow];var cws=document.querySelectorAll('.calendar-icon .cal-weekday'),cds=document.querySelectorAll('.calendar-icon .cal-day'),ci;for(ci=0;ci<cws.length;ci++)cws[ci].textContent=['周日','周一','周二','周三','周四','周五','周六'][t.dow];for(ci=0;ci<cds.length;ci++){cds[ci].textContent=t.d;}HVPhotoWidget.tick();}
   clock();setInterval(clock,15000);
   /* Dynamic clock icon (like the dynamic calendar icon): hands point at real
      local time. One tick per second, aligned to the second boundary; no rAF.
@@ -88,8 +88,68 @@
   function primaryPage(){return !window.HVDesktopLayout||HVDesktopLayout.pages.current()===0;}
   function loadHA(force){if(!primaryPage()||!HV.canWork()||haLoading||!force&&Date.now()-haLoadedAt<15000)return;haLoading=true;haLoadedAt=Date.now();HVHome.load().then(function(s){HV.deferUI('desktop-ha',function(){renderHA(s);});},function(){HV.deferUI('desktop-ha',function(){byId('home-connection').textContent='连接暂时中断';byId('home-open').classList.remove('is-connected');});}).then(function(){haLoading=false;});}
   document.addEventListener('hv-home-name',function(e){byId('widget-home-name').textContent=e.detail;});
-  byId('home-open').onclick=function(){open('home');};byId('home-open').onkeydown=function(e){if(e.target===this&&(e.key==='Enter'||e.key===' ')){e.preventDefault();open('home');}};
-  ['light','climate'].forEach(function(kind){byId('widget-'+kind+'-toggle').onclick=function(e){e.stopPropagation();if(document.documentElement.classList.contains('layout-editing')||haControlBusy[kind])return;var device=HVHome.pinned(kind);if(!HVHome.available(device))return;haControlBusy[kind]=true;renderHA(HVHome.snapshot());HVHome.control(device,'toggle').then(function(s){haControlBusy[kind]=false;renderHA(s);},function(error){haControlBusy[kind]=false;renderHA(HVHome.snapshot());toast(error.message);});};});
+  /* v326: the two home-mini tiles only toggle, never open the family page.
+     Root cause of the occasional fullscreen jump: pressing a tile and
+     releasing with the finger slipped just outside it retargets the click
+     to the common ancestor (#home-open), whose onclick opened home; the
+     tile's own stopPropagation never ran. Guard every path: record any
+     press that starts on a tile, suppress card clicks shortly after it,
+     intercept all tile touch/pointer/click events, dedupe toggle. */
+  var miniPressAt=0,miniPress={};
+  function miniToggle(kind){
+    var now=Date.now();
+    if(miniPress[kind]&&now-miniPress[kind]<250)return;
+    miniPress[kind]=now;
+    if(document.documentElement.classList.contains('layout-editing')||haControlBusy[kind])return;
+    var device=HVHome.pinned(kind);if(!HVHome.available(device))return;
+    haControlBusy[kind]=true;renderHA(HVHome.snapshot());
+    HVHome.control(device,'toggle').then(function(s){haControlBusy[kind]=false;renderHA(s);},function(error){haControlBusy[kind]=false;renderHA(HVHome.snapshot());toast(error.message);});
+  }
+  byId('home-open').onclick=function(e){
+    if(e.target&&e.target.closest&&e.target.closest('.home-mini'))return;
+    if(Date.now()-miniPressAt<900)return;
+    open('home');
+  };
+  byId('home-open').onkeydown=function(e){if(e.target===this&&(e.key==='Enter'||e.key===' ')){e.preventDefault();open('home');}};
+  ['light','climate'].forEach(function(kind){
+    var tile=byId('widget-'+kind),press=null;
+    function swallow(e){e.stopPropagation();if(e.cancelable)e.preventDefault();}
+    function down(e){
+      swallow(e);
+      var t=e.touches&&e.touches[0]||e.changedTouches&&e.changedTouches[0]||e;
+      press={x:t.clientX,y:t.clientY,at:Date.now(),moved:false};
+      miniPressAt=Date.now();
+      /* Capture so a release slipped just outside the tile still ends
+         here (toggle) instead of retargeting click to the card. */
+      if(e.pointerId!=null&&tile.setPointerCapture){try{tile.setPointerCapture(e.pointerId);}catch(ignore){}}
+    }
+    function move(e){
+      if(!press)return;
+      var t=e.touches&&e.touches[0]||e.changedTouches&&e.changedTouches[0]||e;
+      if(Math.abs(t.clientX-press.x)+Math.abs(t.clientY-press.y)>28)press.moved=true;
+      miniPressAt=Date.now();
+      swallow(e);
+    }
+    function up(e){
+      swallow(e);miniPressAt=Date.now();
+      var p=press;press=null;
+      var t=e.changedTouches&&e.changedTouches[0]||e;
+      if(p&&t.clientX!=null&&Math.abs(t.clientX-p.x)+Math.abs(t.clientY-p.y)>36)p.moved=true;
+      if(p&&!p.moved&&Date.now()-p.at<700)miniToggle(kind);
+    }
+    function cancel(e){swallow(e);miniPressAt=Date.now();press=null;}
+    ['pointerdown','touchstart','mousedown'].forEach(function(type){tile.addEventListener(type,down,{capture:true,passive:false});});
+    ['pointermove','touchmove','mousemove'].forEach(function(type){tile.addEventListener(type,move,{capture:true,passive:false});});
+    ['pointerup','touchend','mouseup'].forEach(function(type){tile.addEventListener(type,up,{capture:true,passive:false});});
+    ['pointercancel','touchcancel'].forEach(function(type){tile.addEventListener(type,cancel,{capture:true,passive:false});});
+    tile.addEventListener('click',function(e){
+      swallow(e);miniPressAt=Date.now();
+      /* Synthetic/keyboard click with no preceding press still toggles;
+         a real tap already toggled on release and is deduped above. */
+      miniToggle(kind);
+    },true);
+    tile.addEventListener('contextmenu',swallow,true);
+  });
   document.addEventListener('hv-work-change',function(){if(HV.canWork())loadHA();});document.addEventListener('hv-family-changing',function(){renderHA(HVHome.snapshot());});document.addEventListener('hv-family-updated',function(){loadHA(true);});window.addEventListener('storage',function(e){if(e.key==='homeview:ha-updated')HV.deferUI('desktop-ha-load',function(){loadHA(true);});});loadHA();setInterval(loadHA,15000);
   function weather(d){lastWeather=d;byId('weather-open').setAttribute('aria-label','查看'+W.city(d)+'天气');weatherTheme();var w=d.weather,metrics=document.querySelectorAll('.weather-metrics b');document.querySelector('.weather-condition').lastChild.textContent=W.city(d)+' · '+W.condition(w&&w.code);document.querySelector('.weather-temp').textContent=W.value(w&&w.temp_f,'°');var day0=w&&w.days&&w.days[0];document.querySelector('.weather-range').textContent=w?'最高 '+W.value(W.number(w.hi_f)===null&&day0?day0.hi_f:w.hi_f,'°')+'　最低 '+W.value(W.number(w.lo_f)===null&&day0?day0.lo_f:w.lo_f,'°')+(d.stale?' · 可能过期':''):W.status(d);metrics[0].textContent=W.time(w&&w.sunset);metrics[1].textContent=W.wind(w);metrics[1].parentNode.querySelector('small').textContent=W.number(w&&w.wind_mph)===null&&w&&w.wind_level?'风力':'风速';metrics[2].textContent=W.value(w&&(w.humidity!=null?w.humidity:w.humidity_pct),'%');metrics[3].textContent=W.value(W.aqi(d));}
   var weatherTimer=0;function loadWeather(){clearTimeout(weatherTimer);var epoch=HV.weatherEpoch;HVJson('/api/frame').then(function(d){if(epoch===HV.weatherEpoch)HV.deferUI('desktop-weather',function(){weather(d);});if(d.loading)weatherTimer=setTimeout(function(){if(HV.canWork()&&primaryPage())loadWeather();},1500);},function(){});}

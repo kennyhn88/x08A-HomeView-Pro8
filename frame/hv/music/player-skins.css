@@ -1,0 +1,11 @@
+/* v337: direct MeiloX Overlay replication (Canvas/WebGL), left cover
+   area only; right lyrics untouched. Stage mirrors .cm-art-stage:
+   lyrics mode left 4vw width 42vw, cover mode centred 42vw. */
+.hv-skin-stage{position:absolute;left:29vw;top:6vh;width:42vw;height:48vh;z-index:5;display:none;touch-action:none;user-select:none;-webkit-user-select:none;transition:left .52s var(--ease),width .52s var(--ease)}
+html[data-hv-skin="disc"] .hv-skin-stage,html[data-hv-skin="vinyl"] .hv-skin-stage,html[data-hv-skin="cassette"] .hv-skin-stage{display:block}
+html[data-hv-skin="disc"] .cm-art-stage,html[data-hv-skin="vinyl"] .cm-art-stage,html[data-hv-skin="cassette"] .cm-art-stage{visibility:hidden}
+.show-lyrics .hv-skin-stage{left:4vw;width:42vw}
+.controls-hidden.show-lyrics .hv-skin-stage{left:4vw;width:46vw}
+.hv-skin-stage canvas{position:absolute;left:0;top:0;width:100%;height:100%;display:none}
+html[data-hv-skin="disc"] .hv-skin-gl{display:block}
+html[data-hv-skin="vinyl"] .hv-skin-2d,html[data-hv-skin="cassette"] .hv-skin-2d{display:block}

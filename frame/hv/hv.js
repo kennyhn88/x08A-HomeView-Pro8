@@ -134,7 +134,7 @@
     ['up','接下来','未来两周日程',1],
     ['analog','指针','时钟与日期、天气',1],['numerals','数字','醒目的数字时钟',1],
     ['island','动森锁屏','海边、烟火与水族馆',1],['collage','封面拼贴','专辑封面墙、居中时间与日期',1],['sand','砂金','细砂凹刻与连续扫秒',1],['minimal','极简','柔和的时钟',1],['month','月份','月历与日期',1],['fade','Fade','数字随秒针淡入淡出',1],
-    ['portraits','照片','大玻璃时间与照片',1],['modular','模块','日期、指针与正在播放',1],['flow','Flow','水珠玻璃数字',1],['hpweather','天气','天空与大温度',1]];
+    ['portraits','照片','大玻璃时间与照片',1],['modular','模块','日期、指针与正在播放',1],['flow','Flow','水珠玻璃数字',1],['hpweather','天气','天空与大温度',1],['flip','翻页时钟','石墨、冰川、白瓷、晨光家居',1]];
   HV.facesOn=function(){var on={};HV.FACES.forEach(function(f){on[f[0]]=!!f[3];});
     try{var v=JSON.parse(localStorage.getItem('hv-faces')||'null');if(v)for(var k in v)if(k in on)on[k]=!!v[k];
       /* The old picker saved all seven default flags together. Upgrade only that unchanged default set. */
@@ -144,7 +144,7 @@
         localStorage.setItem(revision,'all-ten');
       }
     }catch(e){}if(!Object.keys(on).some(function(k){return on[k];}))on.numerals=true;return on;};
-  HV.setFace=function(k,v){var on=HV.facesOn();if(!(k in on))return on;if(!v&&on[k]&&Object.keys(on).filter(function(x){return on[x];}).length<=1)return on;on[k]=!!v;try{localStorage.setItem('hv-faces',JSON.stringify(on));}catch(e){}return on;};
+  HV.setFace=function(k,v){var on=HV.facesOn();if(!(k in on))return on;if(!v&&on[k]&&Object.keys(on).filter(function(x){return on[x];}).length<=1)return on;on[k]=!!v;try{localStorage.setItem('hv-faces',JSON.stringify(on));/* v340: ticking a face also makes it the current standby face, so idle entry shows the face just chosen (flip included) instead of the rotation's first photo slide. */if(v)localStorage.setItem('homeview-design:clock-current:v2',k==='photos'?'photo':k);}catch(e){}return on;};
   HV.calendarEvents=function(feed){(feed||[]).forEach(function(e){if(e.homeview_calendar&&e.cal)CALS[e.cal]={name:e.calendar_name||'日历',color:e.calendar_color||'#168bff'};});var out=(feed||[]).filter(function(e){return String(e.uid||'').indexOf('hv-local-')!==0;});var locals=[];try{locals=JSON.parse(localStorage.getItem('hv-app:calendar-events:v1')||'[]');}catch(ignore){}if(!Array.isArray(locals))return out;locals.forEach(function(e){if(!/^\d{4}-\d{2}-\d{2}$/.test(e.date)||!/^\d{2}:\d{2}$/.test(e.time))return;var d=e.date.split('-'),t=e.time.split(':'),wanted=Date.UTC(+d[0],+d[1]-1,+d[2],+t[0],+t[1]),candidate=wanted;for(var i=0;i<3;i++){var local=HV.local(new Date(candidate));candidate+=wanted-Date.UTC(local.y,local.mo-1,local.d,local.h,local.mi);}out.push({uid:'hv-local-'+e.id,title:e.title,start:new Date(candidate).toISOString(),end:new Date(candidate+(+e.duration||30)*60000).toISOString(),cal:'local',all_day:false});});return out;};
   HV.on=function(fn){subs.push(fn);try{fn(HV.state);}catch(e){}};
   HV.post=function(path,obj){
@@ -188,22 +188,34 @@
   poll();
 
   /* Idle return (Settings > When untouched): localStorage 'hv-idle'
-     {mode: off|photos|dim, minutes: 1|3|5|10}. After that many minutes with no touch, go to Standby,
-     and from 23:00 to 05:00 home time to the night clock.
-     Pages opt out with <body data-idle="off"> (Standby, Night, Timer, Cook). Typing or an open sheet holds it. */
+     {mode: off|photos|dim|lock, minutes: 1|3|5|10}. After that many minutes with no touch, go to Standby,
+     and from 23:00 to 05:00 home time to the night clock; lock asks native to lock the screen.
+     Pages opt out with <body data-idle="off"> (Standby, Night, Music, Home...). The desktop itself
+     must NOT opt out (v339: it did, so idle never fired while sitting on the desktop).
+     Typing or an open sheet holds it; an open app folder does NOT (v342: sitting in the system-apps folder must still idle to standby/dim/lock). */
   HV.idleTarget=function(){
+    /* v340: carry the chosen face explicitly; without it standby starts its
+       rotation at the photo slide and a chosen flip clock never shows first.
+       v343: the chosen face wins at night too. The 23:00-05:00 night clock
+       used to override it, so a flip clock chosen at 00:21 idled into the
+       red night numerals instead. Night is only the no-choice default. */
+    var face=null;try{face=localStorage.getItem('homeview-design:clock-current:v2');}catch(e){}
+    if(face&&/^[a-z]+$/.test(face))return '/frame/hv/standby/?face='+encodeURIComponent(face);
     var h=HV.local().h;if(h>=23||h<5)return '/frame/hv/night/';
     return '/frame/hv/standby/';
   };
   (function(){
+    /* The desktop copy embedded inside Standby (?embedded=1) and gallery
+       thumbnails must never idle-navigate inside their host frame. */
+    if(/[?&](?:embedded|embeddedClock|thumb)=1(?:&|$)/.test(location.search))return;
     var cfg={mode:'photos',minutes:3};
-    try{var v=JSON.parse(localStorage.getItem('hv-idle')||'null');if(v){if(['off','photos','dim'].indexOf(v.mode)>=0)cfg.mode=v.mode;if([1,3,5,10].indexOf(+v.minutes)>=0)cfg.minutes=+v.minutes;}}catch(e){}
+    try{var v=JSON.parse(localStorage.getItem('hv-idle')||'null');if(v){if(['off','photos','dim','lock'].indexOf(v.mode)>=0)cfg.mode=v.mode;if([1,3,5,10].indexOf(+v.minutes)>=0)cfg.minutes=+v.minutes;}}catch(e){}
     var q=(location.search.match(/[?&]idle=(\d+)/)||[])[1];if(q)cfg.minutes=+q/60;   // ?idle=SECONDS, for tests
     var stamp=Date.now();
     var dimmed=false,blockClick=0;
     function undim(){dimmed=false;var mask=document.getElementById('hv-idle-dim');if(mask)mask.parentNode.removeChild(mask);}
     function touch(){stamp=Date.now();undim();}
-    function reloadIdle(){try{var next=JSON.parse(localStorage.getItem('hv-idle')||'null');if(next){if(['off','photos','dim'].indexOf(next.mode)>=0)cfg.mode=next.mode;if([1,3,5,10].indexOf(+next.minutes)>=0)cfg.minutes=+next.minutes;}}catch(ignore){}touch();}
+    function reloadIdle(){try{var next=JSON.parse(localStorage.getItem('hv-idle')||'null');if(next){if(['off','photos','dim','lock'].indexOf(next.mode)>=0)cfg.mode=next.mode;if([1,3,5,10].indexOf(+next.minutes)>=0)cfg.minutes=+next.minutes;}}catch(ignore){}touch();}
     window.addEventListener('storage',function(e){if(e.key==='hv-idle')reloadIdle();});
     document.addEventListener('hv-idle-change',reloadIdle);
     document.addEventListener('pointerdown',function(e){if(dimmed){blockClick=Date.now()+500;touch();e.preventDefault();e.stopImmediatePropagation();}},{capture:true,passive:false});
@@ -212,9 +224,17 @@
     document.addEventListener('visibilitychange',touch);
     function held(){var b=document.body,e=document.activeElement;if(!b||b.getAttribute('data-idle')==='off')return true;
       if(e&&/^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName))return true;
-      return !!document.querySelector('.hv-sheet.on,.sheet.on,.dn-sheet.on,.dn-cook.on,.ml-dt.on,.folder-modal:not([hidden]),.weather-city-dialog:not([hidden]),.fi-detail:not([hidden])');}
+      return !!document.querySelector('.hv-sheet.on,.sheet.on,.dn-sheet.on,.dn-cook.on,.ml-dt.on,.weather-city-dialog:not([hidden]),.fi-detail:not([hidden])');}
     HV.idleCfg=cfg;
-    setInterval(function(){if(!HV.hostActive||cfg.mode==='off'||held())return;if(Date.now()-stamp>=cfg.minutes*60000){stamp=Date.now();if(cfg.mode==='dim'){if(!dimmed){dimmed=true;var mask=document.createElement('div');mask.id='hv-idle-dim';mask.style.cssText='position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.7);z-index:20000;pointer-events:none';document.body.appendChild(mask);}}else HV.navigate(HV.idleTarget());}},5000);
+    setInterval(function(){if(cfg.mode==='off')return;
+      /* While a scene covers the desktop (or a sheet/input holds this page)
+         the idle clock must not keep ageing, or returning to the desktop
+         would idle-trigger within seconds. Restart the wait instead. */
+      if(!HV.hostActive||held()){stamp=Date.now();return;}
+      if(Date.now()-stamp>=cfg.minutes*60000){stamp=Date.now();
+        if(cfg.mode==='dim'){if(!dimmed){dimmed=true;var mask=document.createElement('div');mask.id='hv-idle-dim';mask.style.cssText='position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.7);z-index:20000;pointer-events:none';document.body.appendChild(mask);}}
+        else if(cfg.mode==='lock'){if(/Pro8HomeView\/1/.test(navigator.userAgent))location.href='pro8://lock-screen';else HV.toast('锁屏只在设备上可用');}
+        else HV.navigate(HV.idleTarget());}},5000);
   })();
 
   /* top-left Back chip for screens below the Home launcher */

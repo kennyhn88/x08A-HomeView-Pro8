@@ -21,7 +21,7 @@ function render(d){
   micEl.textContent=(d.micGranted?'麦克风已授权':'麦克风未授权')+' · '+(d.btGranted?'蓝牙已授权':'蓝牙未授权');
   if(!listening){
     stateEl.textContent=d.paired?'待机中':(d.pairingWindowOpen?'等待配对…':'尚未配对');
-    captionEl.textContent=d.paired?'说「Hey Muse」，或点按开始对话':
+    captionEl.textContent=d.paired?(d.wakeSupported===false?'点按开始对话（此设备不支持 Hey Muse 唤醒）':'说「Hey Muse」，或点按开始对话'):
       (d.pairingWindowOpen?'去 Muse 应用 Add Device 里选 '+(d.bleName||'MuseGadget…'):
       '先在右侧填入 SDK token 完成配对');
   }
@@ -86,6 +86,19 @@ talk.onclick=function(){
     say('对话失败：'+e.message,20000);
     listening=false;orb.className='muse-orb';talk.textContent='点按说话';
   });
+};
+/* v344 (Kenny): back must reach the desktop home page. The page lives
+   in the desktop host iframe; a plain href relies on the host click
+   interceptor, so go through HVDesktopHost.home() explicitly and only
+   fall back to a top-level navigation when there is no host. */
+var back=document.querySelector('.muse-back');
+if(back)back.onclick=function(e){
+  e.preventDefault();
+  if(listening){listening=false;post({action:'talk-stop'}).catch(function(){});}
+  var host=null;
+  try{host=window.HVDesktopHost||(window.parent!==window&&window.parent.HVDesktopHost);}catch(ignore){}
+  if(host&&host.home){host.home();return;}
+  location.href='/frame/hv/';
 };
 load();setInterval(load,2000);
 post({action:'engine-start'}).then(function(d){

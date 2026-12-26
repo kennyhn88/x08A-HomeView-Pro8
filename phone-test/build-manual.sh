@@ -3,7 +3,7 @@
 # Deps pre-fetched with curl into /tmp/phone-deps (jitpack AARs + maven jars + kotlinc).
 set -eu
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-DEPS=/tmp/phone-deps
+DEPS=${PHONE_DEPS:-$ROOT/.cache/phone-deps}
 WORK=/tmp/phone-build-work
 SDK="$HOME/Android/sdk"
 BT="$SDK/build-tools/35.0.0"
@@ -29,8 +29,8 @@ public final class BuildConfig {
   public static final boolean DEBUG = true;
   public static final String APPLICATION_ID = "io.github.kenny.homeview";
   public static final String BUILD_TYPE = "debug";
-  public static final int VERSION_CODE = 293;
-  public static final String VERSION_NAME = "0.1.6-phone293";
+  public static final int VERSION_CODE = 344;
+  public static final String VERSION_NAME = "0.1.6-phone344";
   public static final String MUSE_GADGET_SDK_VERSION = "v0.1.0";
 }
 EOF
@@ -54,6 +54,17 @@ cp -r "$ROOT/android-launcher/assets/"* "$WORK/assets/"
 cp -r "$ROOT/frame" "$WORK/assets/frame"
 mkdir -p "$WORK/assets/licenses"; cp -r "$ROOT/android-launcher/third_party/"* "$WORK/assets/licenses/" 2>/dev/null || true
 cp -r "$ROOT/android-launcher/lib/"* "$WORK/lib/"
+# v315: wakeword/opus .so built with NDK target API30 but use only
+# pre-API28 libc symbols; patch .note.android.ident 30->29 so the
+# Android 10 loader accepts them (Hey Muse wake on Xiaojingling).
+python3 - "$WORK/lib" <<'PYEOF'
+import pathlib,sys
+for so in pathlib.Path(sys.argv[1]).rglob('libmuse_*.so'):
+    b=bytearray(so.read_bytes()); i=b.find(b'Android\x00')
+    # note desc starts after name; ident int is first desc word
+    j=b.find(bytes([30,0,0,0])+b'r28c')
+    if j>=0: b[j]=29; so.write_bytes(bytes(b)); print('patched ident',so)
+PYEOF
 python3 - "$WORK" <<'PY'
 import sys, zipfile, pathlib
 work = pathlib.Path(sys.argv[1])
@@ -66,7 +77,7 @@ with zipfile.ZipFile(work/"unsigned.apk", "a", compression=zipfile.ZIP_DEFLATED)
         z.write(dex, dex.name)
 PY
 "$BT/zipalign" -f -P 16 4 "$WORK/unsigned.apk" "$WORK/aligned.apk"
-OUT="$ROOT/dist/homeview-v293-phone-test.apk"
+OUT="$ROOT/dist/homeview-v344-phone-test.apk"
 "$BT/apksigner" sign --ks "$ROOT/dist/hv-debug.jks" --ks-key-alias debug \
   --ks-pass pass:android --key-pass pass:android --out "$OUT" "$WORK/aligned.apk"
 "$BT/apksigner" verify --print-certs "$OUT" | head -3

@@ -38,6 +38,19 @@
      inside the iframe double-zooms (2.25x on 2000x1200): gallery cards
      oversized, 自定义/dots pushed off the bottom. */
   if (window.self !== window.top) return;
+  /* v309: never paint the unscaled 1280x800 canvas. This script is in
+     <head> (parser-blocking, after the stylesheets), so hiding here is
+     before first paint; reveal only after apply() has scaled the body.
+     Fail-safe reveal below so a broken page can never stay invisible. */
+  var rootEl = document.documentElement;
+  rootEl.style.background = '#000';
+  rootEl.style.visibility = 'hidden';
+  var revealed = false;
+  function reveal() {
+    if (revealed) return; revealed = true;
+    rootEl.style.visibility = '';
+  }
+  setTimeout(reveal, 2000);
   var DESIGN_W = 1280, DESIGN_H = 800, timer = 0, marginsSet = false;
   /* Soft keyboard (phone search): adjustPan in the manifest keeps the
      window size, but visualViewport still shrinks on some WebViews and
@@ -70,7 +83,7 @@
        report a CSS viewport smaller than 1280x800, and skipping the zoom
        there left the fixed canvas clipped on the right and bottom. */
     var zoom = Math.min(vw / DESIGN_W, vh / DESIGN_H);
-    if (!(zoom > 0)) return;
+    if (!(zoom > 0)) { reveal(); return; }
     var root = document.documentElement, body = document.body;
     if (root.style.background !== 'rgb(0, 0, 0)') root.style.background = '#000';
     if (body) {
@@ -85,24 +98,54 @@
            slack/2 here is (viewport - canvas) / 2 on screen. Body
            margins also shift the absolutely-positioned canvas and the
            native-app/scene iframes inside it, keeping them centred. */
-        setMargin(body, 'marginLeft', (vw / zoom - DESIGN_W) / 2);
-        setMargin(body, 'marginRight', (vw / zoom - DESIGN_W) / 2);
-        setMargin(body, 'marginTop', (vh / zoom - DESIGN_H) / 2);
+        setMargin(body, 'marginLeft', 0);
+        setMargin(body, 'marginRight', 0);
+        setMargin(body, 'marginTop', 0);
+        /* Fill the real screen edge-to-edge (Kenny, Xiaojingling
+           2000x1200): the 1280x800 canvas is 1.60 aspect, the panel
+           1.667, so uniform zoom left 40px black bars each side.
+           Stretch the slack axis only (4.2% horizontally here) so
+           wallpaper/dock reach both edges with no crop. */
+        /* v308: do not rely on CSS zoom for the fixed canvas. On the
+           Xiaojingling WebView zoom did not shrink the standby stage
+           (numerals dial cropped right/bottom at CSS 1000x600), while
+           transforms apply reliably. Scale the 1280x800 canvas by
+           transform straight to the viewport: edge-to-edge, centred
+           by construction, no bars, no crop. */
+        body.style.transformOrigin = '0 0';
+        body.style.transform = 'scale(' + (vw / DESIGN_W) + ',' + (vh / DESIGN_H) + ')';
       } else if (marginsSet) {
         marginsSet = false;
         setMargin(body, 'marginLeft', 0);
         setMargin(body, 'marginRight', 0);
         setMargin(body, 'marginTop', 0);
+        body.style.transform = '';
       }
     }
     /* Exact-fit viewport (original 1280x800 @ density 1) stays unzoomed,
        but margins/backdrop above still apply for off-aspect zoom-1 sizes. */
-    var z = Math.abs(zoom - 1) < 0.001 ? '' : String(zoom);
+    /* Fixed canvas is transform-scaled above; zoom only for fluid
+       pages, and never together with the transform (double scale). */
+    var fixedNow = body && Math.abs(body.offsetWidth - DESIGN_W) <= 1 &&
+                   Math.abs(body.offsetHeight - DESIGN_H) <= 1;
+    var z = fixedNow || Math.abs(zoom - 1) < 0.001 ? '' : String(zoom);
     if (root.style.zoom !== z) root.style.zoom = z;
+    if (body) reveal();
   }
   function schedule() {
     clearTimeout(timer);
     timer = setTimeout(apply, 120);
+  }
+  /* Apply the moment <body> exists (MutationObserver microtask, before
+     the browser paints it) instead of waiting for DOMContentLoaded,
+     which on the Xiaojingling lagged seconds behind first paint and
+     showed the canvas cropped at native size. */
+  if (document.body) apply();
+  else if (window.MutationObserver) {
+    var mo = new MutationObserver(function () {
+      if (document.body) { mo.disconnect(); apply(); }
+    });
+    mo.observe(rootEl, { childList: true });
   }
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', apply);

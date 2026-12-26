@@ -16,7 +16,7 @@
   function hold(){var b=bridge();if(b){b.hold();b.clockPicker(true);}}
   function key(name){return name==='photo'?'photos':name;}
   function face(name){return name==='photos'?'photo':name;}
-  function customizable(name){return name==='numerals'||name==='island'||name==='photo';}
+  function customizable(name){return name==='numerals'||name==='island'||name==='photo'||name==='flip';}
   function enabled(){var on=HV.facesOn();return HV.FACES.filter(function(f){return on[f[0]];}).map(function(f){return face(f[0]);});}
   function label(name){for(var i=0;i<HV.FACES.length;i++)if(HV.FACES[i][0]===key(name))return HV.FACES[i][1];return name;}
   function state(name){phase=name;document.documentElement.setAttribute('data-clock-gallery',name||'closed');syncFaces();document.dispatchEvent(new CustomEvent('hv-clock-gallery-change',{detail:name||'closed'}));}
@@ -25,7 +25,7 @@
   function resumeStage(){if(stageAria==null)stage.removeAttribute('aria-hidden');else stage.setAttribute('aria-hidden',stageAria);stageAria=null;}
   function stopZoom(){if(zoom){zoom.onfinish=null;zoom.cancel();zoom=null;}}
   function zoomCard(open){stopZoom();if(reduce)return;var zone=gallery.querySelector('.lock-card-zone'),small='translateY(0) scale(1)',large='translateY(8px) scale(2.5)';try{zoom=zone.animate([{transform:open?large:small},{transform:open?small:large}],{duration:open?220:280,easing:'cubic-bezier(.333333,1,.666667,1)',fill:'both'});zoom.startTime=performance.now();if(open)zoom.onfinish=stopZoom;}catch(ignore){stopZoom();}}
-  function applySelection(name){if(window.HVNumerals&&HVNumerals.paintPage)HVNumerals.paintPage('');if(api.current().name===name){if(name==='numerals'&&window.HVNumerals)HVNumerals.refreshPage&&HVNumerals.refreshPage();return;}var old=api.current().element,next=api.build(name);stage.appendChild(next);api.adopt(name,next);if(old.parentNode)old.parentNode.removeChild(old);}
+  function applySelection(name){if(window.HVNumerals&&HVNumerals.paintPage)HVNumerals.paintPage('');if(api.current().name===name){if(name==='numerals'&&window.HVNumerals)HVNumerals.refreshPage&&HVNumerals.refreshPage();if(name==='flip'&&window.HVFlip&&HVFlip.refresh)HVFlip.refresh();return;}var old=api.current().element,next=api.build(name);stage.appendChild(next);api.adopt(name,next);if(old.parentNode)old.parentNode.removeChild(old);}
   function syncFaces(){if(window.HVSand)HVSand.sync();if(window.HVClockCollage)HVClockCollage.sync();if(window.HVIsland)HVIsland.motion();}
   function announce(save){var name=api.current().name;document.documentElement.setAttribute('data-current-clock',name);if(save)try{localStorage.setItem(KEY,name);}catch(ignore){}}
   function removeOthers(){var keep=api.current().element,nodes=stage.querySelectorAll('.slide');for(var i=0;i<nodes.length;i++)if(nodes[i]!==keep)nodes[i].parentNode.removeChild(nodes[i]);keep.style.left='0';keep.classList.remove('lock-neighbor');syncFaces();}
@@ -60,7 +60,7 @@
     turnTimer=setTimeout(function(){turnTimer=0;index=nextIndex;buildSlots();busy=false;},reduce?0:210);
   }
   function customize(){
-    if(phase!=='open'||busy||!customizable(selected()))return;if(selected()==='photo'){HV.navigate('/frame/hv/background/?target=lockscreen&return=gallery');return;}stopZoom();var editor=selected()==='island'?window.HVIsland:window.HVNumerals;if(!editor)return;state('editing');gallery.hidden=true;gallery.setAttribute('aria-hidden','true');gallery.classList.add('is-editing');editor.open({onClose:function(){state('open');gallery.hidden=false;gallery.removeAttribute('aria-hidden');gallery.classList.remove('is-editing');hold();buildSlots();gallery.querySelector('.lock-customize').focus();}});
+    if(phase!=='open'||busy||!customizable(selected()))return;if(selected()==='photo'){HV.navigate('/frame/hv/background/?target=lockscreen&return=gallery');return;}stopZoom();var editor=selected()==='island'?window.HVIsland:selected()==='flip'?window.HVFlip:window.HVNumerals;if(!editor)return;state('editing');gallery.hidden=true;gallery.setAttribute('aria-hidden','true');gallery.classList.add('is-editing');editor.open({onClose:function(){state('open');gallery.hidden=false;gallery.removeAttribute('aria-hidden');gallery.classList.remove('is-editing');hold();buildSlots();gallery.querySelector('.lock-customize').focus();}});
   }
   function renderOptions(){manager.querySelector('#clock-face-grid').innerHTML=HVClockLibrary.cards(libraryFilter);HVClockPreview.hydrate(manager);manager.querySelector('#clock-face-summary').textContent='已添加 '+HVClockLibrary.count()+' 款';}
   function openPicker(){if(!phase)openGallery();if(phase!=='open')return;renderOptions();manager.hidden=false;gallery.setAttribute('aria-hidden','true');hold();manager.querySelector('#clock-face-done').focus();}
@@ -92,13 +92,13 @@
   });
   function initialize(){if(ready||!api.current().element)return;ready=true;api.freeze();document.body.classList.add('clock-touch');var list=enabled(),current=api.current().name,pinned=new URLSearchParams(location.search).get('face'),saved=null;try{saved=localStorage.getItem(KEY);}catch(ignore){}if(/[?&]embeddedClock=1/.test(location.search)&&list.indexOf(saved)>=0)current=saved;if(list.indexOf(current)<0&&(!pinned||/[?&]embeddedClock=1/.test(location.search)))current=list[0]||'numerals';if(current!==api.current().name)api.render(current);announce(true);state('');if(/[?&]gallery=1(?:&|$)/.test(location.search))setTimeout(openGallery,80);}
   function reset(){clearTimeout(turnTimer);turnTimer=0;clearTimeout(closeTimer);clearTimeout(holdTimer);drag=null;holdPoint=null;busy=false;if(moveRAF)cancelAnimationFrame(moveRAF);moveRAF=0;if(window.HVIsland&&HVIsland.isOpen())HVIsland.close(false);if(window.HVLoungeWall&&HVLoungeWall.isOpen())HVLoungeWall.close(false);if(window.HVNumerals&&HVNumerals.isOpen())HVNumerals.close(false);stopZoom();manager.hidden=true;gallery.hidden=true;gallery.classList.remove('is-open');gallery.classList.remove('is-closing');gallery.classList.remove('is-editing');gallery.removeAttribute('aria-hidden');document.documentElement.classList.remove('clock-gallery-open');stage.style.transition='';stage.style.transform='';removeOthers();api.current().element.removeAttribute('aria-hidden');resumeStage();state('');var b=bridge();if(b)b.clockPicker(false);}
-  function select(name){if(!ready||enabled().indexOf(name)<0)return;if(phase)reset();if(api.current().name!==name)api.render(name);announce(true);}
+  function select(name){if(!ready)return;if(enabled().indexOf(name)<0){if(HV.FACES.some(function(f){return f[0]===key(name);}))HV.setFace(key(name),true);else return;}if(phase)reset();if(api.current().name!==name)api.render(name);announce(true);}
   document.addEventListener('hv-back',function(event){
     var editors=[window.HVIsland,window.HVLoungeWall,window.HVNumerals];for(var i=0;i<editors.length;i++)if(editors[i]&&editors[i].isOpen()){editors[i].close(false);event.preventDefault();return;}
     if(!manager.hidden){closePicker();event.preventDefault();}else if(phase){if(phase==='open')closeGallery(false);event.preventDefault();}
   });
   function refreshPreviews(){if(phase==='open'&&!busy)buildSlots();if(!manager.hidden)renderOptions();}
-  document.addEventListener('ha-wallpaper-change',refreshPreviews);window.addEventListener('storage',function(e){if(['homeview:island:v1','homeview:clock-numerals:v1','hv-app-wall:lockscreen'].indexOf(e.key)>=0)refreshPreviews();});
+  document.addEventListener('ha-wallpaper-change',refreshPreviews);window.addEventListener('storage',function(e){if(['homeview:island:v1','homeview:clock-numerals:v1','homeview:clock-flip:v1','hv-app-wall:lockscreen'].indexOf(e.key)>=0)refreshPreviews();});
   var galleryAPI={refreshPreviews:refreshPreviews,openGallery:openGallery,openPicker:openPicker,closePicker:closePicker,select:select,isOpen:function(){return !!phase;}};window.HVClockGallery=galleryAPI;window.HVClockCarousel=galleryAPI;
   window.addEventListener('storage',function(e){if(e.key==='hv-faces'||e.key===KEY){var list=enabled(),saved=localStorage.getItem(KEY);select(list.indexOf(saved)>=0?saved:list[0]);}});
   document.addEventListener('hv-clock-ready',initialize);initialize();

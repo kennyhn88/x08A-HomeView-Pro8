@@ -1,0 +1,94 @@
+/* Flip clock face, ported from GenTV (MIT, Elaine-Lynn/GenTV) FlipClockStyle/Scene.
+   Design units: --u = 1% of face width; stage is 100 x 60 units so it fills
+   2000x1200 (GenTV's 16:9 stage was 100 x 56.25; vertical offsets shifted
+   +1.875u to centre on the taller screen). */
+.flip-face{position:absolute;inset:0;overflow:hidden;background:#000;font-family:"HV PingFang SC",sans-serif}
+.flip-face .fl-stage{position:absolute;inset:0}
+.flip-face .fl-card{position:absolute}
+.flip-face .fl-half{position:absolute;left:0;width:100%;height:50%;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.flip-face .fl-half.top{top:0;transform-origin:50% 100%}
+.flip-face .fl-half.bot{bottom:0;transform-origin:50% 0}
+.flip-face .fl-plate{position:absolute;left:0;width:100%;height:200%}
+.flip-face .fl-half.bot .fl-plate{top:-100%}
+.flip-face .fl-digits{position:absolute}
+.flip-face .fl-digits svg{width:100%;height:100%;display:block;overflow:visible}
+.flip-face .fl-seam{position:absolute;left:0;width:100%;z-index:5;pointer-events:none}
+.flip-face .fl-shade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;z-index:4}
+.flip-face .fl-leaf{z-index:6;will-change:transform}
+.flip-face .fl-static{z-index:2}
+/* ---- graphite 石墨 ---- */
+.flip-graphite{background:#030304}
+.flip-graphite .fl-card{width:calc(var(--u)*39.4);height:calc(var(--u)*29);top:calc(var(--u)*12.95);box-shadow:0 calc(var(--u)*.14) 0 #262629,0 calc(var(--u)*.27) 0 #111}
+.flip-graphite .fl-card.c0{left:calc(var(--u)*9.925)}.flip-graphite .fl-card.c1{left:calc(var(--u)*50.675)}
+.flip-graphite .fl-half{border-radius:calc(var(--u)*2.48)}
+.flip-graphite .fl-half.top{border-radius:calc(var(--u)*2.48) calc(var(--u)*2.48) 0 0}
+.flip-graphite .fl-half.bot{border-radius:0 0 calc(var(--u)*2.48) calc(var(--u)*2.48)}
+.flip-graphite .fl-half.top .fl-plate{background:linear-gradient(166deg,#27272a,#1b1b1e 49%,#121214);box-shadow:inset calc(var(--u)*.06) 0 calc(var(--u)*.08) rgba(255,255,255,.03),inset 0 calc(var(--u)*-.11) calc(var(--u)*.08) rgba(0,0,0,.33),inset 0 calc(var(--u)*.095) calc(var(--u)*.05) rgba(255,255,255,.11)}
+.flip-graphite .fl-half.bot .fl-plate{background:linear-gradient(175deg,#242427,#19191b 66%,#151517);box-shadow:inset calc(var(--u)*.06) 0 calc(var(--u)*.08) rgba(255,255,255,.03),inset 0 calc(var(--u)*-.11) calc(var(--u)*.08) rgba(0,0,0,.33),inset 0 calc(var(--u)*.095) calc(var(--u)*.05) rgba(255,255,255,.11)}
+.flip-graphite .fl-digits{width:calc(var(--u)*34.4);height:calc(var(--u)*23.75);left:calc(var(--u)*2.5);top:calc(var(--u)*2.625)}
+.flip-graphite .fl-seam{height:calc(var(--u)*.26);top:calc(50% - var(--u)*.13);background:#030304;box-shadow:0 calc(var(--u)*-.045) calc(var(--u)*.035) rgba(0,0,0,.33),0 calc(var(--u)*.06) calc(var(--u)*.04) rgba(255,255,255,.13)}
+.flip-graphite .fl-hinge{position:absolute;top:calc(50% - var(--u)*1.05);width:calc(var(--u)*.54);height:calc(var(--u)*2.1);border-radius:calc(var(--u)*.17);background:linear-gradient(180deg,#424246,#151517 36%,#080808 50%,#2c2c2f 95%,#111);box-shadow:0 0 0 calc(var(--u)*.11) #080809,0 calc(var(--u)*.16) calc(var(--u)*.05) rgba(255,255,255,.16);z-index:7}
+.flip-graphite .fl-date{position:absolute;top:calc(var(--u)*45.6);left:0;width:100%;text-align:center;color:#aeafb4;font-size:calc(var(--u)*1.92);font-weight:500;letter-spacing:.035em}
+.flip-graphite .fl-date b{font-weight:500;margin:0 calc(var(--u)*3.5)}
+.flip-graphite .fl-dial{position:absolute;left:calc(var(--u)*48.2);top:calc(var(--u)*44.8);width:calc(var(--u)*3.6);height:calc(var(--u)*3.6)}
+/* ---- glacier 冰川 ---- */
+.flip-glacier{background:#132550 url(/frame/hv/standby/flip-assets/wall.webp?v=295) center/cover no-repeat}
+.flip-glacier .fl-card{width:calc(var(--u)*36.4);height:calc(var(--u)*28);top:calc(var(--u)*18);filter:drop-shadow(0 calc(var(--u)*.13) calc(var(--u)*.34) rgba(0,19,79,.17)) drop-shadow(0 var(--u) calc(var(--u)*3) rgba(7,20,66,.25))}
+.flip-glacier .fl-card.c0{left:calc(var(--u)*10.015)}.flip-glacier .fl-card.c1{left:calc(var(--u)*53.585)}
+.flip-glacier .fl-half.top{border-radius:calc(var(--u)*3.1) calc(var(--u)*3.1) 0 0}
+.flip-glacier .fl-half.bot{border-radius:0 0 calc(var(--u)*3.1) calc(var(--u)*3.1)}
+.flip-glacier .fl-plate{background-image:url(/frame/hv/standby/flip-assets/frost.jpg?v=295);background-size:calc(var(--u)*104) calc(var(--u)*58.5)}
+.flip-glacier .c0 .fl-plate{background-position:calc(var(--u)*-12.62) calc(var(--u)*-17.27)}
+.flip-glacier .c1 .fl-plate{background-position:calc(var(--u)*-54.98) calc(var(--u)*-17.27)}
+.flip-glacier .fl-half.top .fl-plate{box-shadow:inset 0 0 calc(var(--u)*1.2) rgba(194,237,255,.22),inset calc(var(--u)*-.1) 0 calc(var(--u)*.15) rgba(255,255,255,.4),inset calc(var(--u)*.1) 0 calc(var(--u)*.11) rgba(255,255,255,.32),inset 0 calc(var(--u)*-.08) calc(var(--u)*.07) rgba(255,255,255,.42),inset 0 calc(var(--u)*.12) calc(var(--u)*.09) rgba(255,255,255,.58)}
+.flip-glacier .fl-half.bot .fl-plate{box-shadow:inset 0 0 calc(var(--u)*1.2) rgba(194,237,255,.22),inset calc(var(--u)*-.1) 0 calc(var(--u)*.15) rgba(255,255,255,.4),inset calc(var(--u)*.1) 0 calc(var(--u)*.11) rgba(255,255,255,.32),inset 0 calc(var(--u)*-.08) calc(var(--u)*.07) rgba(255,255,255,.42),inset 0 calc(var(--u)*.12) calc(var(--u)*.09) rgba(255,255,255,.58)}
+.flip-glacier .fl-glass{position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 max(1px,calc(var(--u)*.07)) rgba(255,255,255,.22);background:linear-gradient(140deg,rgba(255,255,255,.13),rgba(255,255,255,0) 25%,rgba(213,235,255,0) 70%,rgba(213,235,255,.09));z-index:3;pointer-events:none}
+.flip-glacier .fl-digits{width:calc(var(--u)*31.1);height:calc(var(--u)*22.4);left:calc(var(--u)*2.65);top:calc(var(--u)*2.8);filter:drop-shadow(0 calc(var(--u)*.24) calc(var(--u)*.35) rgba(0,30,99,.13))}
+.flip-glacier .fl-seam{height:calc(var(--u)*.16);top:calc(50% - var(--u)*.08);background:rgba(19,37,80,.53);box-shadow:0 calc(var(--u)*-.045) calc(var(--u)*.035) rgba(0,0,0,.33),0 calc(var(--u)*.06) calc(var(--u)*.04) rgba(255,255,255,.13)}
+.flip-glacier .fl-dot{position:absolute;left:calc(var(--u)*49.135);width:calc(var(--u)*1.73);height:calc(var(--u)*1.73);border-radius:50%;background:#fafcff;box-shadow:0 calc(var(--u)*.2) calc(var(--u)*.5) rgba(1,23,113,.22)}
+.flip-glacier .fl-date{position:absolute;top:calc(var(--u)*10.2);left:0;width:100%;text-align:center;color:#fff;font-size:calc(var(--u)*2.16);font-weight:500;letter-spacing:.035em;text-shadow:0 calc(var(--u)*.06) calc(var(--u)*.25) rgba(19,52,113,.29)}
+.flip-glacier .fl-date b{font-weight:500;margin-left:calc(var(--u)*1.22)}
+/* ---- porcelain 白瓷 ---- */
+.flip-porcelain{background:linear-gradient(145deg,#f5f4ee,#d9d8ce)}
+.flip-porcelain .fl-shell{position:absolute;left:calc(var(--u)*10.625);top:calc(var(--u)*14.325);width:calc(var(--u)*78.75);height:calc(var(--u)*31.35);border-radius:calc(var(--u)*3.15);background:linear-gradient(160deg,#fdfcf5,#e5e4da 75%);box-shadow:0 calc(var(--u)*.06) calc(var(--u)*.16) #847e6b,calc(var(--u)*.45) calc(var(--u)*2.3) calc(var(--u)*3.65) rgba(56,52,33,.27),0 calc(var(--u)*.68) calc(var(--u)*.68) rgba(65,59,41,.22),0 calc(var(--u)*.39) calc(var(--u)*.12) #aca99b,inset 0 calc(var(--u)*.32) calc(var(--u)*.4) rgba(255,255,255,.94),inset calc(var(--u)*.19) calc(var(--u)*.21) calc(var(--u)*.26) #b3b1a3,inset calc(var(--u)*-.16) calc(var(--u)*-.18) calc(var(--u)*.23) rgba(255,255,255,.88)}
+.flip-porcelain .fl-card{width:calc(var(--u)*17.2);height:calc(var(--u)*24);top:calc(var(--u)*16.325);box-shadow:0 calc(var(--u)*.15) calc(var(--u)*.25) calc(var(--u)*.18) #5d594c,0 calc(var(--u)*.18) calc(var(--u)*.09) calc(var(--u)*.2) #fff,0 calc(var(--u)*-.13) 0 calc(var(--u)*.23) #79776c,0 0 0 calc(var(--u)*.15) #46443d}
+.flip-porcelain .fl-card.c0{left:calc(var(--u)*12.625)}.flip-porcelain .fl-card.c1{left:calc(var(--u)*30.575)}.flip-porcelain .fl-card.c2{left:calc(var(--u)*52.2)}.flip-porcelain .fl-card.c3{left:calc(var(--u)*70.15)}
+.flip-porcelain .fl-half.top{border-radius:calc(var(--u)*1.45) calc(var(--u)*1.45) 0 0}
+.flip-porcelain .fl-half.bot{border-radius:0 0 calc(var(--u)*1.45) calc(var(--u)*1.45)}
+.flip-porcelain .fl-half.top .fl-plate{background:linear-gradient(170deg,#fcfcf6,#ebeae2 51%,#e5e4db);box-shadow:inset calc(var(--u)*.13) calc(var(--u)*.03) calc(var(--u)*.1) rgba(104,99,88,.27),inset 0 calc(var(--u)*.2) calc(var(--u)*.14) rgba(120,118,106,.4),inset calc(var(--u)*-.12) calc(var(--u)*-.08) calc(var(--u)*.18) #fff}
+.flip-porcelain .fl-half.bot .fl-plate{background:linear-gradient(175deg,#fffef7,#eae9df 85%,#dad9ce);box-shadow:inset calc(var(--u)*.13) calc(var(--u)*.03) calc(var(--u)*.1) rgba(104,99,88,.27),inset 0 calc(var(--u)*.2) calc(var(--u)*.14) rgba(120,118,106,.4),inset calc(var(--u)*-.12) calc(var(--u)*-.08) calc(var(--u)*.18) #fff}
+.flip-porcelain .fl-digits{width:calc(var(--u)*13.85);height:calc(var(--u)*20.25);left:calc(var(--u)*1.675);top:calc(var(--u)*1.875)}
+.flip-porcelain .fl-seam{height:calc(var(--u)*.22);top:calc(50% - var(--u)*.11);background:#292822;box-shadow:0 calc(var(--u)*-.045) calc(var(--u)*.035) rgba(0,0,0,.33),0 calc(var(--u)*.06) calc(var(--u)*.04) rgba(255,255,255,.13)}
+.flip-porcelain .fl-dot{position:absolute;left:calc(var(--u)*49.43);width:calc(var(--u)*1.14);height:calc(var(--u)*1.14);border-radius:50%;background:#ff5818;box-shadow:0 calc(var(--u)*.09) calc(var(--u)*.08) #fff,inset 0 calc(var(--u)*-.12) calc(var(--u)*.16) rgba(163,55,0,.68)}
+.flip-porcelain .fl-ruler{position:absolute;left:calc(var(--u)*13.475);top:calc(var(--u)*41.8);width:calc(var(--u)*73.05);height:calc(var(--u)*2.42)}
+/* ---- morning 晨光家居 ---- */
+.flip-morning{background:#e8dcc8 url(/frame/hv/standby/flip-assets/home.webp?v=295) center/cover no-repeat}
+.flip-morning .fl-card{transform:skewX(-.35deg)}
+.flip-morning .fl-half.top{border-radius:calc(var(--u)*.78) calc(var(--u)*.78) 0 0}
+.flip-morning .fl-half.bot{border-radius:0 0 calc(var(--u)*.78) calc(var(--u)*.78)}
+.flip-morning .fl-leaf .fl-plate{background:linear-gradient(154deg,#faebdb,#f4e5d4 66%,#ecd9c1);box-shadow:inset 0 calc(var(--u)*.14) calc(var(--u)*.09) rgba(125,73,42,.35),inset 0 calc(var(--u)*-.11) calc(var(--u)*.06) rgba(255,255,255,.53)}
+.flip-morning .fl-static .fl-plate{background:linear-gradient(154deg,#fbf0e0,#f6e8d6 66%,#efe0ca);box-shadow:none}
+.flip-morning .c0 .fl-digits{width:95.5%;height:96.9%;left:2.25%;top:1.55%}
+.flip-morning .c1 .fl-digits{width:94.5%;height:95.6%;left:2.75%;top:2.2%}
+.flip-morning .fl-seam{height:calc(var(--u)*.144);top:calc(50% - var(--u)*.072);background:#241910;box-shadow:0 calc(var(--u)*-.045) calc(var(--u)*.015) rgba(255,255,255,.47),0 calc(var(--u)*.05) calc(var(--u)*.05) rgba(255,255,255,.6)}
+.flip-morning .fl-shade{background:#3f1f05}
+/* v319: black retaining tabs (压片) sit in front of the cards, as on the
+   real clock. Cut from the original photo pixels (home-tabs.webp, same
+   1672x941 canvas, transparent elsewhere) and laid over the cards with
+   the identical cover geometry, so hooks press the card tops even while
+   a leaf is flipping. */
+.flip-morning .fl-tabs{position:absolute;inset:0;background:url(/frame/hv/standby/flip-assets/home-tabs.webp?v=319) center/cover no-repeat;z-index:10;pointer-events:none}
+/* ---- editor ---- */
+.flip-editor{position:absolute;inset:0;z-index:60;background:linear-gradient(180deg,#101d33,#0a1424);color:#fff;font-family:"HV PingFang SC",sans-serif;display:flex;flex-direction:column;align-items:center}
+.flip-editor[hidden]{display:none}
+.flip-editor h1{font-size:30px;font-weight:600;margin:18px 0 12px}
+.flip-editor .fe-preview{position:relative;width:min(58%,760px);aspect-ratio:5/3;border-radius:22px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.45)}
+.flip-editor .fe-options{display:flex;gap:26px;margin-top:22px}
+.flip-editor .fe-choice{background:none;border:0;color:#c7d2e4;font:inherit;cursor:pointer;text-align:center;padding:0}
+.flip-editor .fe-thumb{position:relative;width:210px;aspect-ratio:5/3;border-radius:18px;overflow:hidden}
+.flip-editor .fe-choice span{display:block;margin-top:10px;font-size:21px}
+.flip-editor .fe-choice[aria-checked="true"]{color:#fff}
+.flip-editor .fe-check{position:absolute;top:10px;right:10px;width:40px;height:40px;border-radius:50%;background:#fff;color:#111;display:none;align-items:center;justify-content:center;font-size:24px;z-index:8}
+.flip-editor .fe-choice[aria-checked="true"] .fe-check{display:flex}
+.flip-editor .fe-round{position:absolute;top:24px;width:56px;height:56px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;font-size:26px;cursor:pointer}
+.flip-editor .fe-cancel{left:28px}.flip-editor .fe-save{right:28px}

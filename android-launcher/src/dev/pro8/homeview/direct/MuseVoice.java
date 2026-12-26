@@ -193,10 +193,14 @@ final class MuseVoice {
                     lastError = "Token 没写进引擎（引擎报告无 token）";
             }
         }
-        // Microphone foreground service throws without RECORD_AUDIO on new
-        // Android; only start it once the mic permission is granted. BLE
+        // v313 (Kenny, 小精灵 Android 10): opening the Muse page used to
+        // start the mic foreground service even unpaired, which spun up
+        // the API30-built wakeword native lib on API29 and crashed the
+        // desktop. Only run the resident service once paired; BLE
         // pairing works through the runtime alone.
-        if (micGranted()) {
+        Object uiNow = uiState(rt);
+        boolean pairedNow = uiNow != null && Boolean.TRUE.equals(prop(uiNow, "isPaired"));
+        if (micGranted() && pairedNow) {
             try {
                 Class<?> svc = Class.forName("jp.nuits.echomuse.service.EchoMuseService");
                 android.content.Intent i = new android.content.Intent(context, svc);
@@ -305,6 +309,9 @@ final class MuseVoice {
             d.put("engineTokenMasked", str(ui, "getSdkTokenMasked"));
             d.put("engineTokenFingerprint", str(ui, "getSdkTokenFingerprint"));
         }
+        d.put("sdkInt", android.os.Build.VERSION.SDK_INT);
+        d.put("wakeSupported", android.os.Build.VERSION.SDK_INT >= 29);
+        if (d.optBoolean("paired") && micGranted()) ensureEngine();
         String crash = prefs().getString("last-crash", "");
         if (!crash.isEmpty()) d.put("lastCrash", crash);
         if (!lastError.isEmpty()) d.put("engineError", lastError);
@@ -353,6 +360,12 @@ final class MuseVoice {
             lastNote = "已清除 token。";
         } else if ("talk-start".equals(action)) {
             if (token().isEmpty()) throw new IllegalArgumentException("尚未保存 token，先完成右侧配对");
+            Object trt = runtime();
+            Object tui = trt == null ? null : uiState(trt);
+            if (tui == null || !Boolean.TRUE.equals(prop(tui, "isPaired"))) {
+                lastNote = "还没配对成功，先完成右侧配对再开始对话。";
+                return state();
+            }
             if (!micGranted()) throw new IllegalArgumentException("还没有麦克风权限，点「允许」后再试");
             listening = true;
             ensureEngine();

@@ -60,3 +60,6 @@ body.background-picker{background:#f2f2f7!important;color:#1c1c1e;--ink:#1c1c1e;
 .bg-target-row{display:flex;align-items:center;flex:none;min-height:46px;margin-bottom:4px;color:#36363b;font-size:17px}.bg-target-row label{margin-right:15px}.bg-target-row select{flex:1;min-width:0;height:44px;border:1px solid rgba(60,60,67,.1);border-radius:14px;padding:0 35px 0 14px;background:#fff;color:#303744;font:inherit}.bg-target-row button{height:44px;margin-left:12px;padding:0 16px;border-radius:22px;background:rgba(80,95,120,.08);font-size:16px;color:#596374}.bg-sw button.gray{background:#e6e7eb}.bg-wp button[data-photo]{background:#e1e3e8}
 
 html.look-glass body.background-picker{color:#303744;--ink:#303744;--ink-2:#737b86;--ink-3:#858c96}html.look-glass body.background-picker .hv-title{color:#303744}html.look-glass body.background-picker .hv-sub{color:#737b86}html.look-glass body.background-picker .hv-chip.light{background:rgba(80,95,120,.08);color:#434c5a;box-shadow:none}.background-picker .bg-prev{background-color:#e6e7eb}
+
+/* v330: GenTV categories 萌宠/自然/唯美/图片 */
+.bg-wp .bg-cat{grid-column:1/-1;font-size:17px;font-weight:600;color:var(--ink-2);padding:6px 2px 0}

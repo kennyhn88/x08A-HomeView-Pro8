@@ -748,3 +748,42 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden}
 .cloud-music.library-over-tv .cm-body{z-index:110}
 .cloud-music.library-over-tv .cm-player{visibility:hidden}
 .cloud-music.library-over-tv .cm-library-snapshot{display:none}
+
+/* v301 (Kenny): Mega-Bezel reflection confined to the inner
+   bevel, hard cutoff at the 90-degree bend line (stage
+   x500-1510, y132-908 of 2000x1200): mirrored picture edge
+   flipped onto the bevel slope, brightest at the screen edge
+   decaying to zero at the bend - nothing on the cabinet front,
+   side face, room or lower panel. Screen blend only lightens,
+   like light reflecting off the glossy bezel slope. */
+.cm-bili-tv-reflect{position:absolute;left:23%;top:9.5%;width:54%;height:68%;pointer-events:none;mix-blend-mode:screen;opacity:0;transition:opacity .7s ease;filter:saturate(.6) brightness(.85)}
+.cm-bili-video.tv-mode.reflect-on .cm-bili-tv-reflect{opacity:.55}
+.cm-bili-video.tv-mode.is-loading .cm-bili-tv-reflect{opacity:0}
+
+/* v304 (Kenny): switching songs in TV mode must stay inside the
+   television. The Mochy loading screen was a full-overlay sibling
+   of the stage, so a track change replaced the whole TV with the
+   blurred-cover loading page. In TV mode confine it to the screen
+   hole (--tv-hole-* from fitStage), CRT-rounded, typography scaled
+   off the hole height; the cabinet, slot label, tapes and physical
+   keys stay visible and usable throughout the transition. */
+.cm-bili-video.tv-mode .cm-bili-loading{left:var(--tv-hole-l);top:var(--tv-hole-t);width:var(--tv-hole-w);height:var(--tv-hole-h);border-radius:calc(var(--tv-hole-h)*.085)/calc(var(--tv-hole-h)*.11)}
+.cm-bili-video.tv-mode .cm-bili-loading-text{left:7%;top:12%;width:62%}
+.cm-bili-video.tv-mode .cm-bili-loading-text b{font-size:calc(var(--tv-hole-h)*.105)}
+.cm-bili-video.tv-mode .cm-bili-loading-text span{margin-top:calc(var(--tv-hole-h)*.035);font-size:calc(var(--tv-hole-h)*.042)}
+.cm-bili-video.tv-mode .cm-bili-loading-thumb{right:5%;top:9%;width:calc(var(--tv-hole-h)*.16);height:calc(var(--tv-hole-h)*.16);border-radius:calc(var(--tv-hole-h)*.028)}
+.cm-bili-video.tv-mode .cm-bili-spinner{width:calc(var(--tv-hole-h)*.17);height:calc(var(--tv-hole-h)*.17);margin:calc(var(--tv-hole-h)*-.085) 0 0 calc(var(--tv-hole-h)*-.085)}
+.cm-bili-video.tv-mode .cm-bili-spinner:after{left:calc(var(--tv-hole-h)*.024);top:calc(var(--tv-hole-h)*.024);width:calc(var(--tv-hole-h)*.122);height:calc(var(--tv-hole-h)*.122);border-width:calc(var(--tv-hole-h)*.013)}
+.cm-bili-video.tv-mode .cm-bili-loading-status{right:6%;font-size:calc(var(--tv-hole-h)*.052)}
+.cm-bili-video.tv-mode .cm-bili-loading-retry{padding:calc(var(--tv-hole-h)*.024) calc(var(--tv-hole-h)*.07);font-size:calc(var(--tv-hole-h)*.048)}
+/* v304: ambient reflection was tuned invisible in v303. Restore a
+   clearly visible but still dark Mega-Bezel tint inside the bevel:
+   higher canvas opacity, less desaturation. Hard bend cutoff in
+   the geometry table is unchanged - nothing outside the frame. */
+.cm-bili-tv-reflect{filter:saturate(.78) brightness(.96)}
+.cm-bili-video.tv-mode.reflect-on .cm-bili-tv-reflect{opacity:.85}
+
+/* v328 (Kenny): no gradient mask on the lyric box - it sliced the
+   leaving line's glyphs in half. Whole-line opacity fade in
+   applyLyricY (netease.js) handles both edges instead. */
+#cm-lyrics-text{-webkit-mask-image:none;mask-image:none}

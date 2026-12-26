@@ -120,6 +120,7 @@
   }
 
   var ctx = null, menuEl = null, itemEl = null, videoMenuEl = null, overlay = null, video = null, canvas = null, canvasCtx = null, drawRaf = 0, whiteStreak = 0, lastSampleAt = 0;
+  var reflectEl = null, reflectCtx = null, lastReflectAt = 0;
   var state = { trackKey: '', status: 'idle', result: null, active: false, offset: 0, seq: 0, controls: true, retries: 0, lastPlayTry: 0, lastProgressAt: 0, lastVideoTime: -1, recovering: false, userPaused: false, wasPlaying: false, entryPosition: 0, seekTo: -1, started: false, pendingHit: null, advancing: false, keepControlsHidden: false, tvMode: true, tvControls: false };
   var cache = {}, cookie = '', cookiePromise = null, wbiKeys = null, syncTimer = 0;
   var aspectModes = ['完整', '填充', '9:16'], aspectIndex = 0;
@@ -206,45 +207,121 @@
   function isLiveTrack(track) {
     return /live|\u73b0\u573a|\u6f14\u5531\u4f1a/i.test(String(track && track.title || ''));
   }
+  /* v298 (Kenny): original MV first. A pixel/AI/cover/KTV/audio
+     upload used to win because it collected the same MV + artist
+     + exact-duration bonuses as the real MV (e.g. 【像素MV】杨丞琳
+     《雨爱》4:19 beat the original). Derivative/non-original types
+     now take penalties larger than every positive bonus combined,
+     in relaxed stages too, so they only surface when no original
+     or live candidate exists at all. Official/original markers,
+     artist-as-uploader, exact artist《title》form, short clean
+     titles, close duration and play count lift the real MV.
+     A marker that is part of the song title/artist itself (a song
+     actually called 像素/AI/KTV...) is exempt. */
   function scoreList(list, track, relaxed) {
     var title = norm(cleanTitle(track.title)), artist = norm(mainArtist(track.artist)), scored = [];
     var liveTrack = isLiveTrack(track);
+    function exempt(word) {
+      return title.indexOf(word) >= 0 || (artist && artist.indexOf(word) >= 0);
+    }
     for (var i = 0; i < list.length; i++) {
       var r = list[i];
       if (!r.bvid) continue;
-      var t = norm(stripTags(r.title));
+      var raw = stripTags(r.title).toLowerCase();
+      var t = norm(raw);
       if (!title) continue;
       var titleHit = t.indexOf(title) >= 0;
       if (!titleHit && !(relaxed && artist && t.indexOf(artist) >= 0)) continue;
-      var score = 100 - i + (titleHit ? 0 : -60);
-      if (artist && t.indexOf(artist) >= 0) score += 60;
-      if (artist && norm(r.author || '') === artist) score += 40;
-      var mvHit = /mv|musicvideo|\u5b98\u65b9|official/.test(t);
-      if (mvHit) score += 80;
-      else if (!liveTrack) score -= 30;
-      if (/\u73b0\u573a|live|\u6f14\u5531\u4f1a|concert/.test(t))
-        score += liveTrack ? 35 : (relaxed ? -10 : -70);
-      if (/\u7ffb\u5531|cover|\u4f34\u594f|karaoke|\u996d\u62cd|\u76f4\u62cd|\u6df7\u526a|\u526a\u8f91|remix/.test(t))
-        score -= relaxed ? 35 : 70;
-      /* Kenny: prefer a real MV. Lyric-type uploads （动态歌词/
-         歌词版/AMLL/逐字/lyric video, 双语字幕, 纯音频, visualizer)
-         are heavily penalised even in relaxed stages, so they
-         only remain when no real MV/live candidate exists. A
-         keyword that is part of the song title itself is exempt. */
-      var lyricType = /\u52a8\u6001\u6b4c\u8bcd|\u6b4c\u8bcd\u7248|\u6b4c\u8bcd|amll|lyrics?|\u9010\u5b57/.test(t) &&
+      var rank = (typeof r._hvRank === 'number') ? r._hvRank : i;
+      var score = 30 - Math.min(30, rank);
+      if (titleHit) score += 80; else score -= 60;
+      if (artist && t.indexOf(artist) >= 0) score += 70;
+      /* Exact artist《title》/《title》artist form is how original
+         MVs are usually titled; derivative uploads bury it in a
+         longer descriptive title. */
+      if (artist && (t.indexOf(artist + '\u300a' + title + '\u300b') >= 0 ||
+          t.indexOf('\u300a' + title + '\u300b' + artist) >= 0)) score += 60;
+      var author = norm(r.author || '');
+      if (artist && author === artist) score += 110;
+      else if (artist && author.indexOf(artist) >= 0) score += 80;
+      else if (/\u5b98\u65b9|official|\u5531\u7247|\u97f3\u4e50\u516c\u53f8|records?|entertainment/.test(author)) score += 45;
+      var mvHit = /(^|[^a-z])mv([^a-z]|$)|musicvideo|\u97f3\u4e50\u5f71\u7247/.test(raw) || t.indexOf('mv') >= 0;
+      if (mvHit) score += 90;
+      else if (!liveTrack) score -= 45;
+      /* Official / original markers: the strongest positive signal. */
+      var hasLive = /\u73b0\u573a|live|\u6f14\u5531\u4f1a|concert/.test(t);
+      /* For a Live track the original is the live performance:
+         a studio official MV must not outrank it. */
+      if (/\u5b98\u65b9\s*mv|official\s*(music\s*)?video|\u539f\u7248\s*mv|\u5b8c\u6574\u7248\s*mv/.test(raw))
+        score += (liveTrack && !hasLive) ? 40 : 220;
+      else if (/\u5b98\u65b9|official|\u539f\u7248/.test(t)) score += 140;
+      if (hasLive)
+        score += liveTrack ? 200 : (relaxed ? -25 : -90);
+      /* v299 (Kenny): derivative markers often hide outside the
+         title - 孙燕姿《我怀念的》 pixel MV is titled just
+         音乐MV｜孙燕姿-《我怀念的》 but its tags say 像素 /
+         AIMV创作大赏. Score title + tags (+ description for the
+         unambiguous pixel/AI/animation markers), never title only.
+         Restored originals (1080P/4K/2160P/修复版 MV) are the
+         real MV and must not be killed by their Hi-Res/歌词重制
+         wording; quality markers lift them instead. */
+      var meta = norm(String(r.tag || '') + ' ' + String(r.typename || ''));
+      var desc = norm(String(r.description || ''));
+      var all = t + '|' + meta;
+      var quality = /2160p|4k/.test(all) ? 85 : (/1080p/.test(all) ? 70 : (/720p/.test(all) ? 30 : 0));
+      if (/\u4fee\u590d\u7248|\u4fee\u590d\s*mv|\u6781\u81f4\u4fee\u590d|\u7cbe\u54c1\u753b\u8d28/.test(all)) quality += 40;
+      if (quality && mvHit) score += quality;
+      var restored = mvHit && quality >= 70;
+      /* Severe derivative / non-original types. Each penalty alone
+         outweighs MV+artist+duration bonuses; they stack. */
+      if (!exempt('\u50cf\u7d20') && (/\u50cf\u7d20/.test(all) || /\u50cf\u7d20/.test(desc) || /(^|[^a-z])pixel/.test(raw))) score -= 420;
+      if (!exempt('ai') && (/(^|[^a-z])ai([^a-z]|$)/.test(raw) ||
+          /ai\u751f\u6210|ai\u7ffb\u5531|ai\u7248|ai\s*mv|aimv|ai\u521b\u4f5c|\u4eba\u5de5\u667a\u80fd|aicover/.test(all) ||
+          /ai\u751f\u6210|ai\u521b\u4f5c/.test(desc))) score -= 420;
+      if (/\u539f\u521b\u52a8\u753b|\u52a8\u753b\s*mv|\u50cf\u7d20\u52a8\u753b/.test(all + '|' + desc)) score -= 340;
+      if (!exempt('\u7ffb\u5531') && /\u7ffb\u5531|cover|\u7ffb\u8df3/.test(all)) score -= 380;
+      if (!exempt('\u4f34\u594f') && /\u4f34\u594f|karaoke|ktv|\u5361\u62c9ok|\u7eaf\u4f34\u594f/.test(all)) score -= 420;
+      if (!restored && !exempt('hires') && (/hi[-\s]?res/.test(raw + meta) ||
+          /\u65e0\u635f|\u5927\u58f0\u542c|\u5f55\u97f3\u68da|\u7eaf\u97f3\u9891|\u97f3\u9891\u7248|audioonly|visualizer|\u52a8\u6001\u5c01\u9762|\u5c01\u9762\u7248/.test(all))) score -= 380;
+      var lyricType = /\u52a8\u6001\u6b4c\u8bcd|\u6b4c\u8bcd\u7248|amll|lyricvideo|\u9010\u5b57/.test(all) &&
         !/\u6b4c\u8bcd|lyrics?/.test(title);
-      if (lyricType) score -= 170;
-      if (/\u53cc\u8bed|\u5b57\u5e55|\u4e2d\u5b57/.test(t)) score -= mvHit ? 35 : 110;
-      if (/\u7eaf\u97f3\u9891|\u97f3\u9891\u7248|audioonly|visualizer|\u52a8\u6001\u5c01\u9762|\u5c01\u9762\u7248/.test(t)) score -= 140;
+      if (lyricType && !restored) score -= 380;
+      else if (!restored && /\u6b4c\u8bcd|lyrics?/.test(t) && !/\u6b4c\u8bcd|lyrics?/.test(title)) score -= 220;
+      if (/\u53cc\u8bed|\u5b57\u5e55|\u4e2d\u5b57/.test(t) && !restored) score -= mvHit ? 60 : 160;
+      if (/\u996d\u62cd|\u76f4\u62cd|\u6df7\u526a|\u526a\u8f91|\u81ea\u5236|fanmade|\u4e8c\u521b|amv|gmv|\u624b\u4e66|remix|dj\u7248|\u52a0\u901f|\u51cf\u901f|\u53d8\u901f|8d\u73af\u7ed5|\u63a8\u6b4c|\u6b4c\u5355/.test(all)) score -= 320;
+      /* Unknown uploader + tiny play count + no quality/official
+         marker: a clean-looking title alone is not evidence of
+         the original (the pixel upload had 1.4k plays). */
+      var playNum = parseFloat(String(r.play || '').replace(/[^0-9.]/g, ''));
+      if (/[\u4e07w]/i.test(String(r.play))) playNum *= 10000;
+      if (!quality && playNum > 0 && playNum < 2000) score -= 110;
+      else if (!quality && playNum > 0 && playNum < 8000) score -= 55;
+      /* Clean short titles (artist + title + MV/official only)
+         look like the original; long descriptive titles usually
+         are not. Leftover length after removing the known parts. */
+      var rest = t.split(title).join('');
+      if (artist) rest = rest.split(artist).join('');
+      rest = rest.replace(/1080p|2160p|4k|720p|mv|musicvideo|official|\u5b98\u65b9|\u539f\u7248|\u5b8c\u6574\u7248|\u9ad8\u6e05|\u97f3\u4e50\u5f71\u7247|《|》/g, '');
+      if (rest.length <= 4) score += 55;
+      else if (rest.length <= 10) score += 25;
+      else if (rest.length > 24) score -= Math.min(70, (rest.length - 24) * 2);
       var dur = parseDuration(r.duration);
       if (track.duration && dur) {
         var diff = Math.abs(dur - track.duration);
-        if (!relaxed && diff > 90) continue;
-        if (diff > 300) score -= 30;
-        if (diff <= 15) score += 50; else if (diff <= 45) score += 25;
-        else if (diff <= 90) score += 10; else if (diff > 180) score -= 20;
+        if (!relaxed && diff > 120) continue;
+        if (diff <= 5) score += 60; else if (diff <= 15) score += 50;
+        else if (diff <= 35) score += 32; else if (diff <= 60) score += 14;
+        else if (diff > 180) score -= 60; else if (diff > 120) score -= 30;
       }
-      if (score > (relaxed ? -200 : 40)) scored.push({ hit: r, score: score });
+      /* Play count: originals usually dwarf derivative uploads. */
+      var play = parseFloat(String(r.play || '').replace(/[^0-9.]/g, ''));
+      if (play > 0) {
+        if (/[\u4e07w]/i.test(String(r.play))) play *= 10000;
+        score += Math.max(0, Math.min(60, (Math.log(play) / Math.LN10 - 4) * 14));
+      }
+      r._hvRank = rank;
+      r._hvScore = Math.round(score);
+      if (score > (relaxed ? -260 : 40)) scored.push({ hit: r, score: score });
     }
     scored.sort(function (a, b) { return b.score - a.score; });
     return scored.map(function (x) { return x.hit; });
@@ -287,6 +364,8 @@
       { keyword: artist + ' ' + title + ' MV', relaxed: true },
       { keyword: title, relaxed: true }
     ] : [
+      { keyword: artist + ' ' + title + ' \u5b98\u65b9MV', relaxed: false },
+      { keyword: artist + ' ' + title + ' \u539f\u7248MV', relaxed: false },
       { keyword: artist + ' ' + title + ' MV', relaxed: false },
       { keyword: artist + ' ' + title, relaxed: true },
       { keyword: title + ' live', relaxed: true },
@@ -295,7 +374,11 @@
     ];
     var seen = {}, merged = [];
     function attempt(i) {
-      if (i >= stages.length || merged.length >= 6) return Promise.resolve(merged);
+      /* Always run the first three searches (official / original /
+       MV, or the live variants): stopping after the first stage
+       with >=6 hits is how a pixel MV that Bilibili ranked first
+       became the pick before the original was even searched. */
+      if (i >= stages.length || (i >= 3 && merged.length >= 6)) return Promise.resolve(merged);
       return searchVideos(stages[i].keyword).then(function (list) {
         var found = scoreList(list, track, stages[i].relaxed);
         for (var j = 0; j < found.length; j++) {
@@ -561,6 +644,7 @@
        Fullscreen button switches to the existing fullscreen view. */
     overlay.innerHTML = '<div class="cm-bili-stage"><canvas class="cm-bili-canvas"></canvas><video playsinline disablepictureinpicture preload="none"></video>' +
       '<div class="cm-bili-tv"><img class="cm-bili-tv-img" src="/frame/hv/music/retro-tv.webp?v=289" alt="" draggable="false">' +
+      '<canvas class="cm-bili-tv-reflect" width="684" height="516" aria-hidden="true"></canvas>' +
       '<div class="cm-bili-tv-fx" aria-hidden="true">' +
       '<i class="cm-bili-tv-glow" style="left:99.65%;top:5.92%;animation-duration:2.63s;animation-delay:-.41s;animation-timing-function:cubic-bezier(.42,.03,.58,.97);--tv-o-min:.18;--tv-o-max:.92;--tv-s-min:.66;--tv-s-max:1.14"></i>' +
       '<i class="cm-bili-tv-glow" style="left:92.8%;top:32.75%;animation-duration:5.87s;animation-delay:-3.92s;animation-timing-function:cubic-bezier(.31,.12,.69,.88);--tv-o-min:.34;--tv-o-max:1;--tv-s-min:.8;--tv-s-max:1.28"></i>' +
@@ -612,16 +696,45 @@
     video = overlay.querySelector('video');
     canvas = overlay.querySelector('.cm-bili-canvas');
     canvasCtx = canvas.getContext('2d');
+    reflectEl = overlay.querySelector('.cm-bili-tv-reflect');
+    reflectCtx = reflectEl ? reflectEl.getContext('2d') : null;
     overlay.querySelector('.cm-bili-close').addEventListener('click', function (e) {
       e.stopPropagation(); stopVideo();
     });
     overlay.querySelector('.cm-bili-tv-return').addEventListener('click', function (e) {
       e.stopPropagation(); setTvMode(true); paintTvLabel();
     });
+    /* v294: Kenny's physical-button sound (open.wav, 0.37s) on
+       any of the six front-panel keys. Separate short Audio so
+       it overlays the MV sound without pausing/ducking it;
+       pointerdown for press feel, click fallback (keyboard)
+       deduped against the pointer press. Tape stack excluded. */
+    var tvBtnSound = null, tvBtnSoundAt = 0;
+    try {
+      tvBtnSound = new Audio('/frame/hv/music/tv-button.wav?v=294');
+      tvBtnSound.preload = 'auto'; tvBtnSound.volume = 0.9;
+    } catch (ignore) {}
+    function playTvBtnSound(fromClick) {
+      var now = Date.now();
+      if (fromClick && now - tvBtnSoundAt < 600) return;
+      tvBtnSoundAt = now;
+      if (!tvBtnSound) return;
+      try {
+        var s = tvBtnSound.cloneNode();
+        s.volume = 0.9;
+        var p = s.play();
+        if (p && p.catch) p.catch(function () {});
+      } catch (ignore) {}
+    }
     var tvBtns = overlay.querySelectorAll('.cm-bili-tv-btn');
-    for (var ti = 0; ti < tvBtns.length; ti++) tvBtns[ti].addEventListener('click', function (e) {
+    for (var ti = 0; ti < tvBtns.length; ti++) {
+      tvBtns[ti].addEventListener('pointerdown', function () {
+        if (this.getAttribute('data-tv') !== 'library') playTvBtnSound(false);
+      });
+      tvBtns[ti].addEventListener('click', function (e) {
       e.stopPropagation();
       var act = this.getAttribute('data-tv');
+      if (act !== 'library') playTvBtnSound(true);
       if (act === 'prev') skipVideo(-1);
       else if (act === 'next') skipVideo(1);
       else if (act === 'play') { if (state.active && overlay.querySelector('.cm-bili-loading').hidden) { state.userPaused = false; state.lastPlayTry = 0; tryPlay(); paintPlayState(); } }
@@ -629,7 +742,8 @@
       else if (act === 'stop') stopVideo();
       else if (act === 'fullscreen') setTvMode(false);
       else if (act === 'library') { showControls(false); if (ctx.openLibrary) ctx.openLibrary(true); }
-    });
+      });
+    }
     overlay.querySelector('.cm-bili-retry').addEventListener('click', function (e) {
       e.stopPropagation(); retryVideo();
     });
@@ -755,8 +869,13 @@
     if (!stage) return;
     var ow = overlay.clientWidth, oh = overlay.clientHeight;
     if (!ow || !oh) return;
-    var w = state.tvMode ? Math.min(ow, oh * 2000 / 1200) : ow;
-    var h = state.tvMode ? w * 1200 / 2000 : oh;
+    /* v308: TV frame fills the whole overlay (Kenny: no top/bottom
+       black bars on 2000x1200). The 1280x800 music canvas is 1.60
+       aspect vs the frame's 1.667, so contain-fit left 16px bars
+       top/bottom; stretch the frame to the overlay instead (4.2%
+       vertical, same trade as the desktop fill). */
+    var w = ow;
+    var h = oh;
     stage.style.width = state.tvMode ? w + 'px' : '100%';
     stage.style.height = state.tvMode ? h + 'px' : '100%';
     if (state.tvMode) stage.style.fontSize = (h / 40) + 'px';
@@ -999,12 +1118,195 @@
       var h = Math.round(w * video.videoHeight / video.videoWidth);
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
       try { canvasCtx.drawImage(video, 0, 0, w, h); } catch (ignore) {}
+      updateReflection();
       sampleWhite();
     }
     drawRaf = requestAnimationFrame(drawFrame);
   }
   function startDraw() { if (!drawRaf) drawRaf = requestAnimationFrame(drawFrame); }
-  function stopDraw() { if (drawRaf) cancelAnimationFrame(drawRaf); drawRaf = 0; whiteStreak = 0; }
+  function stopDraw() { if (drawRaf) cancelAnimationFrame(drawRaf); drawRaf = 0; whiteStreak = 0; if (overlay) overlay.classList.remove('reflect-on'); }
+  /* v301 (Kenny): Mega-Bezel reflection, confined to the inner
+     bevel. Principle (HyperspaceMadness Mega Bezel): the picture
+     edge is mirror-flipped onto the bezel surface, brightest at
+     the screen edge and decaying outward across the slope. v300
+     let the ring run ~66 stage px past the hole, so green light
+     spilled onto the cabinet front / side face past the 90-degree
+     bend where the bevel meets the front face - physically light
+     cannot turn that corner. Fix: hard geometric cutoff at the
+     bend line. The bevel outer contour (stage x500-1510,
+     y132-908; hole x535-1475, y170-873) is a second superellipse;
+     a pixel is only in the table if it is outside the hole AND
+     inside that outer contour, and alpha decays to exactly zero
+     at the bend (t = radial fraction hole->bend), so nothing
+     renders on the front face, side face or lower panel, on any
+     side, corners included. One continuous radial mapping keeps
+     the reflection wrapping the rounded corners with no seams:
+     each bevel pixel projects to the hole contour, samples the
+     frame mirrored inward with perspective compression (depth
+     accelerates outward, detail squeezes like a sloped glossy
+     bezel), blends to a blurrier mip with distance, dithered
+     against banding. Geometry precomputed once; per frame only
+     sampling runs (~30k ring pixels, 20fps). */
+  var reflectSrc = null, reflectSrcCtx = null, reflectMip = null, reflectMipCtx = null;
+  var reflectTable = null, reflectOut = null;
+  function buildReflectTable() {
+    var W = 684, H = 516;
+    /* hole bbox in canvas coords (stage 460,114, scale 684/1080);
+       canvas covers the whole inner bezel slope, reflection fades
+       to zero before the frame face */
+    var hx = 47.5, hy = 35.5, hw = 595.3, hh = 445.2;
+    var cx = hx + hw / 2, cy = hy + hh / 2, ax = hw / 2, ay = hh / 2;
+    /* bend line: bevel outer contour, stage x500-1510/y132-908
+       in canvas coords (stage 460,114, scale 684/1080) */
+    var bx = 26.3, by = 12.4, bw = 637.7, bh = 489.4;
+    var bax = bw / 2, bay = bh / 2;
+    var idx = [], us = [], vs = [], alphas = [], mips = [], gains = [];
+    for (var y = 0; y < H; y++) {
+      for (var x = 0; x < W; x++) {
+        var u = (x + 0.5 - cx) / ax, v = (y + 0.5 - cy) / ay;
+        var au = Math.abs(u), av = Math.abs(v);
+        var f = Math.pow(Math.pow(au, 6) + Math.pow(av, 6), 1 / 6);
+        if (f <= 1) continue;
+        /* hard cutoff at the 90-degree bend: outside the bevel
+           outer contour = front/side face, never any reflection */
+        var bu = Math.abs((x + 0.5 - cx) / bax), bv = Math.abs((y + 0.5 - cy) / bay);
+        var bf = Math.pow(Math.pow(bu, 6) + Math.pow(bv, 6), 1 / 6);
+        if (bf > 1) continue;
+        /* edge point on the contour, outward direction */
+        var ex = cx + (x + 0.5 - cx) / f, ey = cy + (y + 0.5 - cy) / f;
+        var dx = x + 0.5 - ex, dy = y + 0.5 - ey;
+        var dl = Math.sqrt(dx * dx + dy * dy) || 1;
+        dx /= dl; dy /= dl;
+        /* t: radial fraction from hole edge (0) to bend line (1) */
+        var ox = cx + (x + 0.5 - cx) / bf, oy = cy + (y + 0.5 - cy) / bf;
+        var bl = Math.sqrt((ox - ex) * (ox - ex) + (oy - ey) * (oy - ey)) || 1;
+        var t = dl / bl;
+        if (t >= 1) continue;
+        var d = dl;
+        /* v302 (Kenny): corners had almost no visible reflection.
+           The bevel is widest on the diagonal (~28 canvas px vs
+           ~21 at the sides), so the distance decay killed the
+           corners first, and the mip blend blurred what was left.
+           diag is 0 on the straight sides, 1 on the 45-degree
+           diagonal: corners get a longer decay length, a gentler
+           bend fade, extra alpha/gain and a sharper (less mip)
+           mirrored image, so the diagonal picture actually shows.
+           Still exactly zero at the bend line, hard cutoff above
+           unchanged - nothing crosses the 90-degree bend. */
+        var diag = 2 * Math.abs(dx * dy);
+        /* perspective compression: depth accelerates outward;
+           slightly shallower at corners so the mirrored diagonal
+           image stays recognisable instead of sampling deep
+           interior */
+        var depth = (1.35 * d + 0.03 * d * d) * (1 - 0.22 * diag);
+        var sxp = ex - dx * depth, syp = ey - dy * depth;
+        var su = (sxp - hx) / hw, sv = (syp - hy) / hh;
+        if (su < 0) su = 0; if (su > 1) su = 1;
+        if (sv < 0) sv = 0; if (sv > 1) sv = 1;
+        /* falloff: brightest at the screen edge, decaying outward
+           across the bevel, exactly zero at the bend line; soft in
+           at the glass edge (no hard line, no black gap) */
+        /* v304 (Kenny): v303 ambient was invisible on device; restore
+           a visible dark tint (alpha peak .52, ~8px decay, gain
+           .68-.82, 28% desat) still inside the bend. v303 note:
+           fig2 Mega Bezel is NOT a bright ring.
+           The bezel stays near-black; the mirrored picture is a
+           dim, desaturated tint on dark plastic, strongest only
+           in the first few px next to the glass and falling off
+           fast. v302 used screen blend + gain>1 + boosted
+           saturation, which read as a glowing outline. Now:
+           alpha peaks ~0.34 just off the glass (smooth rise
+           from zero at the edge, so no outline line), decays
+           with a ~5px length, corners only slightly longer. */
+        var rise = Math.min(1, d / 3);
+        rise = rise * rise * (3 - 2 * rise);
+        var a = 0.52 * rise * Math.exp(-d / (8 + 4 * diag)) *
+          Math.pow(1 - t, 1.2);
+        /* deterministic dither noise, kills banding (Mega Bezel
+           does the same on its reflection fade) */
+        var hash = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+        a *= 0.94 + 0.12 * (hash - Math.floor(hash));
+        if (a < 0.004) continue;
+        idx.push((y * W + x) * 4);
+        us.push(su); vs.push(sv);
+        alphas.push(Math.min(1, a));
+        mips.push(Math.min(1, t * (1.15 - 0.55 * diag)));
+        /* gain < 1: reflection darker than the picture itself,
+           like fig2; slight extra near glass, never above 0.62 */
+        gains.push(0.68 + 0.14 * Math.exp(-d / 3));
+      }
+    }
+    reflectTable = { idx: idx, us: us, vs: vs, alphas: alphas, mips: mips, gains: gains, n: idx.length };
+  }
+  function sampleBilinear(data, w, h, u, v, out, o) {
+    var x = u * (w - 1), y = v * (h - 1);
+    var x0 = Math.floor(x), y0 = Math.floor(y);
+    var x1 = x0 < w - 1 ? x0 + 1 : x0, y1 = y0 < h - 1 ? y0 + 1 : y0;
+    var fx = x - x0, fy = y - y0;
+    var i00 = (y0 * w + x0) * 4, i10 = (y0 * w + x1) * 4;
+    var i01 = (y1 * w + x0) * 4, i11 = (y1 * w + x1) * 4;
+    for (var c = 0; c < 3; c++) {
+      var top = data[i00 + c] + (data[i10 + c] - data[i00 + c]) * fx;
+      var bot = data[i01 + c] + (data[i11 + c] - data[i01 + c]) * fx;
+      out[o + c] = top + (bot - top) * fy;
+    }
+  }
+  function updateReflection() {
+    if (!state.tvMode || !reflectCtx || !canvas.width) return;
+    var now = Date.now();
+    if (now - lastReflectAt < 50) return;
+    lastReflectAt = now;
+    try {
+      if (!reflectTable) buildReflectTable();
+      if (!reflectSrc) {
+        reflectSrc = document.createElement('canvas');
+        reflectSrc.width = 256; reflectSrc.height = 192;
+        reflectSrcCtx = reflectSrc.getContext('2d');
+        reflectMip = document.createElement('canvas');
+        reflectMip.width = 64; reflectMip.height = 48;
+        reflectMipCtx = reflectMip.getContext('2d');
+        reflectOut = reflectCtx.createImageData(684, 516);
+      }
+      var holeAspect = 940 / 703, sw = canvas.width, sh = canvas.height, sx = 0, sy = 0;
+      if (sw / sh > holeAspect) { sw = Math.round(sh * holeAspect); sx = Math.round((canvas.width - sw) / 2); }
+      else { sh = Math.round(sw / holeAspect); sy = Math.round((canvas.height - sh) / 2); }
+      reflectSrcCtx.imageSmoothingEnabled = true;
+      reflectSrcCtx.drawImage(canvas, sx, sy, sw, sh, 0, 0, 256, 192);
+      reflectMipCtx.imageSmoothingEnabled = true;
+      reflectMipCtx.drawImage(reflectSrc, 0, 0, 64, 48);
+      var src = reflectSrcCtx.getImageData(0, 0, 256, 192).data;
+      var mip = reflectMipCtx.getImageData(0, 0, 64, 48).data;
+      var out = reflectOut.data, T = reflectTable;
+      var tmpA = [0, 0, 0], tmpB = [0, 0, 0];
+      for (var i = 0; i < T.n; i++) {
+        sampleBilinear(src, 256, 192, T.us[i], T.vs[i], tmpA, 0);
+        var m = T.mips[i], gain = T.gains[i], o = T.idx[i];
+        if (m > 0.02) {
+          sampleBilinear(mip, 64, 48, T.us[i], T.vs[i], tmpB, 0);
+          var lum = 0.299 * tmpA[0] + 0.587 * tmpA[1] + 0.114 * tmpA[2];
+          var lumB = 0.299 * tmpB[0] + 0.587 * tmpB[1] + 0.114 * tmpB[2];
+          for (var c = 0; c < 3; c++) {
+            var mixv = tmpA[c] + (tmpB[c] - tmpA[c]) * m;
+            var mixl = lum + (lumB - lum) * m;
+            /* 45% toward luma: muted colour, dark-plastic tint */
+            var val = (mixv + (mixl - mixv) * 0.28) * gain *
+              (c === 0 ? 1 : c === 1 ? 0.93 : 0.86);
+            out[o + c] = val > 255 ? 255 : val;
+          }
+        } else {
+          var lum2 = 0.299 * tmpA[0] + 0.587 * tmpA[1] + 0.114 * tmpA[2];
+          for (var c2 = 0; c2 < 3; c2++) {
+            var val2 = (tmpA[c2] + (lum2 - tmpA[c2]) * 0.28) * gain *
+              (c2 === 0 ? 1 : c2 === 1 ? 0.93 : 0.86);
+            out[o + c2] = val2 > 255 ? 255 : val2;
+          }
+        }
+        out[o + 3] = T.alphas[i] * 255;
+      }
+      reflectCtx.putImageData(reflectOut, 0, 0);
+      if (overlay && !overlay.classList.contains('reflect-on')) overlay.classList.add('reflect-on');
+    } catch (ignore) {}
+  }
   function sampleWhite() {
     var now = Date.now();
     if (now - lastSampleAt < 700 || video.paused || !state.started) return;
@@ -1464,6 +1766,9 @@
     /* v283: Muse music.play_mv - enter fullscreen MV for selected track. */
     play: function () { if (!ctx || !ctx.selected()) return false; enterVideo(); return true; },
     isActive: function () { return !!state.active; },
+    /* v313: swipe-home from TV/fullscreen MV -- same as the stop
+       button: close video, resume song audio at video position. */
+    close: function () { if (state.active) stopVideo(); },
     _enterVideo: enterVideo, _videoEnded: videoEnded, _skipVideo: skipVideo, _showControls: showControls,
     _state: state, _md5: md5, _pickBest: pickBest, _parseDuration: parseDuration, _cleanTitle: cleanTitle, _scoreList: scoreList
   };
