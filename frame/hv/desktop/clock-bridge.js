@@ -60,7 +60,7 @@
   function modalOpen(doc){return doc.documentElement.classList.contains('clock-gallery-open')||doc.documentElement.classList.contains('num-editing')||doc.documentElement.classList.contains('native-app-open')||doc.documentElement.classList.contains('layout-editing')||!!doc.querySelector('.desktop-modal:not([hidden]),.clock-face-sheet:not([hidden]),.hv-sheet.on,.cm-modal.on,.cm-library.on');}
   function bind(doc,kind,surface){
     var source={doc:doc,kind:kind,surface:surface,blockClickUntil:0};
-    function point(e){var rect=source.doc===document?{left:0,top:0}:source.surface.getBoundingClientRect();return {x:e.clientX+rect.left,y:e.clientY+rect.top};}
+    function point(e){if(source.doc===document)return {x:e.clientX,y:e.clientY};var rect=source.surface.getBoundingClientRect();return window.HVResolution?HVResolution.fromFrame(rect,e.clientX,e.clientY):{x:e.clientX+rect.left,y:e.clientY+rect.top};}
     function down(e){
       source.blockClickUntil=0;
       if(e.button&&e.button!==0||modalOpen(doc)||e.target.closest('input,textarea,select,[role="slider"],[data-seek],.clock-face-picker'))return;
